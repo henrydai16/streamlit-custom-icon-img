@@ -24,7 +24,7 @@ import {
   screen,
   waitFor,
 } from "@testing-library/react"
-import { cloneDeep } from "lodash-es"
+import cloneDeep from "lodash/cloneDeep"
 
 import {
   getMenuStructure,
@@ -34,7 +34,6 @@ import { MetricsManager } from "@streamlit/app/src/MetricsManager"
 import {
   ConnectionManager,
   ConnectionState,
-  ErrorDetails,
   mockEndpoints,
 } from "@streamlit/connection"
 import {
@@ -52,6 +51,7 @@ import {
   lightTheme,
   LocalStore,
   mockSessionInfoProps,
+  mockWindowLocation,
   RootStyleProvider,
   ScriptRunState,
   SessionInfo,
@@ -59,7 +59,6 @@ import {
   WidgetStateManager,
   WindowDimensionsProvider,
 } from "@streamlit/lib"
-import { mockWindowLocation } from "@streamlit/lib/testing"
 import {
   Config,
   CustomThemeConfig,
@@ -87,14 +86,9 @@ import {
 import { App, LOG, Props } from "./App"
 import { showDevelopmentOptions } from "./showDevelopmentOptions"
 
-// Mock StreamlitConfig using global mock state (see vitest.setup.ts)
-vi.mock("@streamlit/utils", async () => {
-  const actual = await vi.importActual("@streamlit/utils")
+vi.mock("~lib/baseconsts", async () => {
   return {
-    ...actual,
-    get StreamlitConfig() {
-      return globalThis.__mockStreamlitConfig
-    },
+    ...(await vi.importActual("~lib/baseconsts")),
   }
 })
 
@@ -110,10 +104,7 @@ vi.mock("@streamlit/lib", async () => {
 vi.mock("@streamlit/connection", async () => {
   const actualModule = await vi.importActual("@streamlit/connection")
 
-  const MockedClass = vi.fn().mockImplementation(function (
-    this: ConnectionManager,
-    props: never
-  ) {
+  const MockedClass = vi.fn().mockImplementation(props => {
     return {
       props,
       connect: vi.fn(),
@@ -131,8 +122,7 @@ vi.mock("@streamlit/connection", async () => {
       },
     }
   })
-
-  const MockedEndpoints = vi.fn().mockImplementation(function (this: never) {
+  const MockedEndpoints = vi.fn().mockImplementation(() => {
     return mockEndpoints()
   })
 
@@ -146,11 +136,10 @@ vi.mock("~lib/SessionInfo", async () => {
   // eslint-disable-next-line @typescript-eslint/no-explicit-any -- TODO: Replace 'any' with a more specific type.
   const actualModule = await vi.importActual<any>("~lib/SessionInfo")
 
-  const MockedClass = vi.fn().mockImplementation(function (this: SessionInfo) {
+  const MockedClass = vi.fn().mockImplementation(() => {
     return new actualModule.SessionInfo()
   })
 
-  // Preserve the static helper while allowing it to be spied on in tests.
   // @ts-expect-error
   MockedClass.propsFromNewSessionMessage = vi
     .fn()
@@ -168,10 +157,7 @@ vi.mock("~lib/hostComm/HostCommunicationManager", async () => {
     "~lib/hostComm/HostCommunicationManager"
   )
 
-  const MockedClass = vi.fn().mockImplementation(function (
-    this: HostCommunicationManager,
-    ...props: never[]
-  ) {
+  const MockedClass = vi.fn().mockImplementation((...props) => {
     const hostCommunicationMgr = new actualModule.default(...props)
     vi.spyOn(hostCommunicationMgr, "sendMessageToHost")
     vi.spyOn(hostCommunicationMgr, "sendMessageToSameOriginHost")
@@ -189,10 +175,7 @@ vi.mock("~lib/WidgetStateManager", async () => {
   // eslint-disable-next-line @typescript-eslint/no-explicit-any -- TODO: Replace 'any' with a more specific type.
   const actualModule = await vi.importActual<any>("~lib/WidgetStateManager")
 
-  const MockedClass = vi.fn().mockImplementation(function (
-    this: WidgetStateManager,
-    ...props: never[]
-  ) {
+  const MockedClass = vi.fn().mockImplementation((...props) => {
     const widgetStateManager = new actualModule.WidgetStateManager(...props)
 
     vi.spyOn(widgetStateManager, "sendUpdateWidgetsMessage")
@@ -212,10 +195,7 @@ vi.mock("@streamlit/app/src/MetricsManager", async () => {
     "@streamlit/app/src/MetricsManager"
   )
 
-  const MockedClass = vi.fn().mockImplementation(function (
-    this: MetricsManager,
-    ...props: never[]
-  ) {
+  const MockedClass = vi.fn().mockImplementation((...props) => {
     const metricsMgr = new actualModule.MetricsManager(...props)
     vi.spyOn(metricsMgr, "enqueue")
     return metricsMgr
@@ -231,10 +211,7 @@ vi.mock("~lib/FileUploadClient", async () => {
   // eslint-disable-next-line @typescript-eslint/no-explicit-any -- TODO: Replace 'any' with a more specific type.
   const actualModule = await vi.importActual<any>("~lib/FileUploadClient")
 
-  const MockedClass = vi.fn().mockImplementation(function (
-    this: FileUploadClient,
-    ...props: never[]
-  ) {
+  const MockedClass = vi.fn().mockImplementation((...props) => {
     return new actualModule.FileUploadClient(...props)
   })
 
@@ -579,7 +556,9 @@ describe("App", () => {
     beforeEach(() => {
       prevWindowLocation = window.location
 
-      globalThis.__mockStreamlitConfig.ENABLE_RELOAD_BASED_ON_HARDCODED_STREAMLIT_VERSION = true
+      window.__streamlit = {
+        ENABLE_RELOAD_BASED_ON_HARDCODED_STREAMLIT_VERSION: true,
+      }
     })
 
     afterEach(() => {
@@ -589,7 +568,7 @@ describe("App", () => {
         configurable: true,
       })
 
-      globalThis.__mockStreamlitConfig = {}
+      window.__streamlit = undefined
 
       // @ts-expect-error
       PACKAGE_METADATA = {
@@ -845,23 +824,31 @@ describe("App", () => {
       expect(props.theme.addThemes.mock.calls[1][0]).toEqual([])
     })
 
-    it("removes custom theme when server sends null for customTheme", () => {
-      const props = getProps()
+    it("removes the cached custom theme from theme options", () => {
+      window.localStorage.setItem(
+        LocalStore.ACTIVE_THEME,
+        JSON.stringify({ name: CUSTOM_THEME_NAME, themeInput: {} })
+      )
+      const props = getProps({
+        theme: {
+          activeTheme: {
+            ...lightTheme,
+            name: CUSTOM_THEME_NAME,
+          },
+          availableThemes: [],
+          setTheme: vi.fn(),
+          addThemes: vi.fn(),
+          setFonts: vi.fn(),
+          setImportedTheme: vi.fn(),
+        },
+      })
       renderApp(props)
 
-      // First, send a custom theme to establish it
-      sendForwardMessage("newSession", NEW_SESSION_JSON)
-
-      // @ts-expect-error
-      props.theme.addThemes.mockClear()
-
-      // Then send null to remove the custom theme
       sendForwardMessage("newSession", {
         ...NEW_SESSION_JSON,
         customTheme: null,
       })
 
-      // Should call addThemes with empty array to remove custom themes
       expect(props.theme.addThemes).toHaveBeenCalledTimes(1)
 
       // @ts-expect-error
@@ -965,109 +952,18 @@ describe("App", () => {
       expect(props.theme.setTheme).not.toHaveBeenCalled()
     })
 
-    it("processes null theme on first newSession to clear any cached custom themes", () => {
+    it("does nothing if no custom theme is received and themeHash is 'hash_for_undefined_custom_theme'", () => {
       const props = getProps()
       renderApp(props)
 
-      // Send first newSession with null custom theme
-      // This should process the theme (themeHash changes from "" to "hash_for_undefined_custom_theme")
-      // and call addThemes([]) to clear any cached custom themes from localStorage
+      // Send Forward message with custom theme
       sendForwardMessage("newSession", {
         ...NEW_SESSION_JSON,
         customTheme: null,
       })
 
-      // Should call addThemes to clear custom themes
-      expect(props.theme.addThemes).toHaveBeenCalledTimes(1)
-      // @ts-expect-error
-      expect(props.theme.addThemes.mock.calls[0][0]).toEqual([])
-    })
-
-    it("does not update theme when receiving theme with nested objects in different key orders", () => {
-      const props = getProps()
-      renderApp(props)
-
-      // Create theme config with nested objects in a specific key order
-      const theme1 = new CustomThemeConfig({
-        primaryColor: "blue",
-        backgroundColor: "white",
-        sidebar: {
-          backgroundColor: "gray",
-          textColor: "black",
-        },
-        light: {
-          primaryColor: "lightblue",
-          textColor: "darkgray",
-        },
-      })
-
-      // Send first theme
-      sendForwardMessage("newSession", {
-        ...NEW_SESSION_JSON,
-        customTheme: theme1,
-      })
-
-      // Reset mocks to check subsequent calls
-      vi.mocked(props.theme.addThemes).mockClear()
-      vi.mocked(props.theme.setTheme).mockClear()
-
-      // Send same theme with keys in different order (including nested objects)
-      const theme2 = new CustomThemeConfig({
-        sidebar: {
-          textColor: "black",
-          backgroundColor: "gray",
-        },
-        primaryColor: "blue",
-        light: {
-          textColor: "darkgray",
-          primaryColor: "lightblue",
-        },
-        backgroundColor: "white",
-      })
-
-      sendForwardMessage("newSession", {
-        ...NEW_SESSION_JSON,
-        customTheme: theme2,
-      })
-
-      // Should not update theme since the content is identical
       expect(props.theme.addThemes).not.toHaveBeenCalled()
       expect(props.theme.setTheme).not.toHaveBeenCalled()
-    })
-
-    it("updates theme when receiving theme with different values", () => {
-      const props = getProps()
-      renderApp(props)
-
-      const theme1 = new CustomThemeConfig({
-        primaryColor: "blue",
-        backgroundColor: "white",
-      })
-
-      // Send first theme
-      sendForwardMessage("newSession", {
-        ...NEW_SESSION_JSON,
-        customTheme: theme1,
-      })
-
-      // Reset mocks to check subsequent calls
-      vi.mocked(props.theme.addThemes).mockClear()
-      vi.mocked(props.theme.setTheme).mockClear()
-
-      // Send different theme
-      const theme2 = new CustomThemeConfig({
-        primaryColor: "red",
-        backgroundColor: "white",
-      })
-
-      sendForwardMessage("newSession", {
-        ...NEW_SESSION_JSON,
-        customTheme: theme2,
-      })
-
-      // Should update theme since the content is different
-      expect(props.theme.addThemes).toHaveBeenCalled()
-      expect(props.theme.setTheme).toHaveBeenCalled()
     })
 
     it("performs one-time initialization", () => {
@@ -1683,52 +1579,6 @@ describe("App", () => {
           .pageScriptHash
       ).toBe("top_hash")
     })
-
-    it("preserves query params from URL on first script run after browser back button", async () => {
-      renderApp(getProps())
-
-      sendForwardMessage("newSession", {
-        ...CURRENT_NEW_SESSION_JSON,
-        pageScriptHash: "top_hash",
-      })
-      sendForwardMessage("navigation", {
-        ...THIS_NAVIGATION_JSON,
-        pageScriptHash: "top_hash",
-      })
-
-      const connectionManager = getMockConnectionManager()
-      // @ts-expect-error
-      connectionManager.sendMessage.mockClear()
-
-      // Navigate to page2
-      sendForwardMessage("newSession", {
-        ...CURRENT_NEW_SESSION_JSON,
-        pageScriptHash: "sub_hash",
-      })
-      sendForwardMessage("navigation", {
-        ...THIS_NAVIGATION_JSON,
-        pageScriptHash: "sub_hash",
-      })
-
-      // @ts-expect-error
-      connectionManager.sendMessage.mockClear()
-
-      // Simulate user clicking browser back button to main page with query params.
-      // In a real browser, the URL would be restored to include query params.
-      // In JSDOM, we need to manually set the URL before triggering popstate.
-      window.history.pushState({}, "", "/?mykey=myvalue")
-      window.dispatchEvent(new PopStateEvent("popstate"))
-
-      await waitFor(() => {
-        expect(connectionManager.sendMessage).toBeCalledTimes(1)
-      })
-
-      // Verify the query params from the URL are preserved in the rerun message
-      expect(
-        // @ts-expect-error
-        connectionManager.sendMessage.mock.calls[0][0].rerunScript.queryString
-      ).toBe("mykey=myvalue")
-    })
   })
 
   describe("App.handlePageConfigChanged", () => {
@@ -1828,9 +1678,15 @@ describe("App", () => {
   })
 
   describe("App.sendRerunBackMsg", () => {
+    let originalStreamlitWindowObj: typeof window.__streamlit
+
+    beforeEach(() => {
+      originalStreamlitWindowObj = window.__streamlit
+    })
+
     afterEach(() => {
       window.history.pushState({}, "", "/")
-      globalThis.__mockStreamlitConfig = {}
+      window.__streamlit = originalStreamlitWindowObj
     })
 
     it("sends the currentPageScriptHash if no pageScriptHash is given", () => {
@@ -1970,14 +1826,13 @@ describe("App", () => {
       ).toBe("baz")
     })
 
-    it("extracts pageName if StreamlitConfig.MAIN_PAGE_BASE_URL is set (main page)", () => {
+    it("extracts pageName if window.__streamlit.MAIN_PAGE_BASE_URL is set (main page)", () => {
       renderApp(getProps())
       const widgetStateManager =
         getStoredValue<WidgetStateManager>(WidgetStateManager)
       const connectionManager = getMockConnectionManager()
 
-      globalThis.__mockStreamlitConfig.MAIN_PAGE_BASE_URL =
-        "http://localhost/foo/bar"
+      window.__streamlit = { MAIN_PAGE_BASE_URL: "http://localhost/foo/bar" }
       window.history.pushState({}, "", "/foo/bar/")
       widgetStateManager.sendUpdateWidgetsMessage(undefined)
 
@@ -1987,14 +1842,13 @@ describe("App", () => {
       ).toBe("")
     })
 
-    it("extracts pageName if StreamlitConfig.MAIN_PAGE_BASE_URL is set (non-main page)", () => {
+    it("extracts pageName if window.__streamlit.MAIN_PAGE_BASE_URL is set (non-main page)", () => {
       renderApp(getProps())
       const widgetStateManager =
         getStoredValue<WidgetStateManager>(WidgetStateManager)
       const connectionManager = getMockConnectionManager()
 
-      globalThis.__mockStreamlitConfig.MAIN_PAGE_BASE_URL =
-        "http://localhost/foo/bar"
+      window.__streamlit = { MAIN_PAGE_BASE_URL: "http://localhost/foo/bar" }
       window.history.pushState({}, "", "/foo/bar/baz")
       widgetStateManager.sendUpdateWidgetsMessage(undefined)
 
@@ -2313,251 +2167,6 @@ describe("App", () => {
           }),
         })
       )
-    })
-  })
-
-  describe("App theme hash change detection", () => {
-    it("detects changes when sidebar config is modified", () => {
-      const props = getProps()
-      renderApp(props)
-
-      const theme1 = new CustomThemeConfig({
-        primaryColor: "blue",
-        sidebar: { backgroundColor: "white" },
-      })
-
-      sendForwardMessage("newSession", {
-        ...NEW_SESSION_JSON,
-        customTheme: theme1,
-      })
-
-      expect(props.theme.addThemes).toHaveBeenCalledTimes(1)
-
-      const theme2 = new CustomThemeConfig({
-        primaryColor: "blue",
-        sidebar: { backgroundColor: "gray" }, // Different sidebar color
-      })
-
-      sendForwardMessage("newSession", {
-        ...NEW_SESSION_JSON,
-        customTheme: theme2,
-      })
-
-      // Should be called again because the hash changed
-      expect(props.theme.addThemes).toHaveBeenCalledTimes(2)
-    })
-
-    it("detects changes when light section config is modified", () => {
-      const props = getProps()
-      renderApp(props)
-
-      const theme1 = new CustomThemeConfig({
-        primaryColor: "blue",
-        light: { backgroundColor: "white" },
-      })
-
-      sendForwardMessage("newSession", {
-        ...NEW_SESSION_JSON,
-        customTheme: theme1,
-      })
-
-      expect(props.theme.addThemes).toHaveBeenCalledTimes(1)
-
-      const theme2 = new CustomThemeConfig({
-        primaryColor: "blue",
-        light: { backgroundColor: "lightgray" }, // Different light background
-      })
-
-      sendForwardMessage("newSession", {
-        ...NEW_SESSION_JSON,
-        customTheme: theme2,
-      })
-
-      // Should be called again because the hash changed
-      expect(props.theme.addThemes).toHaveBeenCalledTimes(2)
-    })
-
-    it("detects changes when dark section config is modified", () => {
-      const props = getProps()
-      renderApp(props)
-
-      const theme1 = new CustomThemeConfig({
-        primaryColor: "blue",
-        dark: { backgroundColor: "black" },
-      })
-
-      sendForwardMessage("newSession", {
-        ...NEW_SESSION_JSON,
-        customTheme: theme1,
-      })
-
-      expect(props.theme.addThemes).toHaveBeenCalledTimes(1)
-
-      const theme2 = new CustomThemeConfig({
-        primaryColor: "blue",
-        dark: { backgroundColor: "darkgray" }, // Different dark background
-      })
-
-      sendForwardMessage("newSession", {
-        ...NEW_SESSION_JSON,
-        customTheme: theme2,
-      })
-
-      // Should be called again because the hash changed
-      expect(props.theme.addThemes).toHaveBeenCalledTimes(2)
-    })
-
-    it("detects changes when nested sidebar in light section is modified", () => {
-      const props = getProps()
-      renderApp(props)
-
-      const theme1 = new CustomThemeConfig({
-        primaryColor: "blue",
-        light: {
-          sidebar: { backgroundColor: "white" },
-        },
-      })
-
-      sendForwardMessage("newSession", {
-        ...NEW_SESSION_JSON,
-        customTheme: theme1,
-      })
-
-      expect(props.theme.addThemes).toHaveBeenCalledTimes(1)
-
-      const theme2 = new CustomThemeConfig({
-        primaryColor: "blue",
-        light: {
-          sidebar: { backgroundColor: "lightgray" }, // Different nested sidebar
-        },
-      })
-
-      sendForwardMessage("newSession", {
-        ...NEW_SESSION_JSON,
-        customTheme: theme2,
-      })
-
-      // Should be called again because the hash changed
-      expect(props.theme.addThemes).toHaveBeenCalledTimes(2)
-    })
-
-    it("does not re-process theme when hash is unchanged", () => {
-      const props = getProps()
-      renderApp(props)
-
-      const theme = new CustomThemeConfig({
-        primaryColor: "blue",
-        backgroundColor: "white",
-      })
-
-      sendForwardMessage("newSession", {
-        ...NEW_SESSION_JSON,
-        customTheme: theme,
-      })
-
-      expect(props.theme.addThemes).toHaveBeenCalledTimes(1)
-
-      // Send the same theme again
-      sendForwardMessage("newSession", {
-        ...NEW_SESSION_JSON,
-        customTheme: theme,
-      })
-
-      // Should still only be called once (theme not re-processed)
-      expect(props.theme.addThemes).toHaveBeenCalledTimes(1)
-    })
-
-    it("does not re-process when theme with same content but different key order is sent", () => {
-      const props = getProps()
-      renderApp(props)
-
-      const theme1 = new CustomThemeConfig({
-        primaryColor: "blue",
-        backgroundColor: "white",
-        textColor: "black",
-      })
-
-      sendForwardMessage("newSession", {
-        ...NEW_SESSION_JSON,
-        customTheme: theme1,
-      })
-
-      expect(props.theme.addThemes).toHaveBeenCalledTimes(1)
-
-      // Create theme with same values but potentially different internal key order
-      const theme2 = new CustomThemeConfig({
-        textColor: "black",
-        backgroundColor: "white",
-        primaryColor: "blue",
-      })
-
-      sendForwardMessage("newSession", {
-        ...NEW_SESSION_JSON,
-        customTheme: theme2,
-      })
-
-      // Should still only be called once (hashes should match)
-      expect(props.theme.addThemes).toHaveBeenCalledTimes(1)
-    })
-
-    it("detects changes in font configuration", () => {
-      const props = getProps()
-      renderApp(props)
-
-      const theme1 = new CustomThemeConfig({
-        primaryColor: "blue",
-        bodyFont: "Arial",
-      })
-
-      sendForwardMessage("newSession", {
-        ...NEW_SESSION_JSON,
-        customTheme: theme1,
-      })
-
-      expect(props.theme.addThemes).toHaveBeenCalledTimes(1)
-
-      const theme2 = new CustomThemeConfig({
-        primaryColor: "blue",
-        bodyFont: "Helvetica", // Different font
-      })
-
-      sendForwardMessage("newSession", {
-        ...NEW_SESSION_JSON,
-        customTheme: theme2,
-      })
-
-      // Should be called again because the hash changed
-      expect(props.theme.addThemes).toHaveBeenCalledTimes(2)
-    })
-
-    it("detects changes in array properties", () => {
-      const props = getProps()
-      renderApp(props)
-
-      const theme1 = new CustomThemeConfig({
-        primaryColor: "blue",
-        headingFontSizes: ["2rem", "1.5rem", "1.25rem"],
-      })
-
-      sendForwardMessage("newSession", {
-        ...NEW_SESSION_JSON,
-        customTheme: theme1,
-      })
-
-      expect(props.theme.addThemes).toHaveBeenCalledTimes(1)
-
-      const theme2 = new CustomThemeConfig({
-        primaryColor: "blue",
-        headingFontSizes: ["2rem", "1.5rem", "1rem"], // Different array value
-      })
-
-      sendForwardMessage("newSession", {
-        ...NEW_SESSION_JSON,
-        customTheme: theme2,
-      })
-
-      // Should be called again because the hash changed
-      expect(props.theme.addThemes).toHaveBeenCalledTimes(2)
     })
   })
 
@@ -3335,20 +2944,11 @@ describe("App", () => {
       })
     })
 
-    it("rejects with error when server is disconnected", () => {
-      // When disconnected, file upload requests should be rejected immediately
-      // with an error. We can't queue and retry because reconnection triggers
-      // a script rerun, which remounts the FileUploader component and
-      // invalidates the promise callback.
+    it("does nothing if server is disconnected", () => {
       renderApp(getProps())
 
       const fileUploadClient =
         getStoredValue<FileUploadClient>(FileUploadClient)
-
-      const onFileURLsResponseSpy = vi.spyOn(
-        fileUploadClient,
-        "onFileURLsResponse"
-      )
 
       // @ts-expect-error - requestFileURLs is private
       fileUploadClient.requestFileURLs("myRequestId", [
@@ -3359,15 +2959,7 @@ describe("App", () => {
 
       const connectionManager = getMockConnectionManager()
 
-      // No message sent when disconnected
       expect(connectionManager.sendMessage).not.toBeCalled()
-
-      // Error response should be sent to reject the pending promise
-      expect(onFileURLsResponseSpy).toHaveBeenCalledWith({
-        responseId: "myRequestId",
-        errorMsg:
-          "Connection lost. Please wait for the app to reconnect, then try again.",
-      })
     })
   })
 
@@ -4621,9 +4213,9 @@ describe("App", () => {
 
         // Trigger a connection error dialog
         act(() => {
-          getMockConnectionManagerProp("onConnectionError")({
-            message: "Connection error message.",
-          })
+          getMockConnectionManagerProp("onConnectionError")(
+            "Connection error message."
+          )
         })
 
         expect(hostCommunicationMgr.sendMessageToHost).toBeCalledWith({
@@ -4638,17 +4230,19 @@ describe("App", () => {
   describe("page change URL handling", () => {
     // eslint-disable-next-line @typescript-eslint/no-explicit-any -- TODO: Replace 'any' with a more specific type.
     let pushStateSpy: any
+    let originalStreamlitWindowObj: typeof window.__streamlit
 
     beforeEach(() => {
       window.history.pushState({}, "", "/")
       pushStateSpy = vi.spyOn(window.history, "pushState")
+      originalStreamlitWindowObj = window.__streamlit
     })
 
     afterEach(() => {
       pushStateSpy.mockRestore()
       window.history.pushState({}, "", "/")
       window.localStorage.clear()
-      globalThis.__mockStreamlitConfig = {}
+      window.__streamlit = originalStreamlitWindowObj
     })
 
     it("can switch to the main page from a different page", () => {
@@ -4835,11 +4429,10 @@ describe("App", () => {
       )
     })
 
-    it("works with StreamlitConfig.MAIN_PAGE_BASE_URL", () => {
+    it("works with window.__streamlit.MAIN_PAGE_BASE_URL", () => {
       renderApp(getProps())
 
-      globalThis.__mockStreamlitConfig.MAIN_PAGE_BASE_URL =
-        "http://example.com/foo"
+      window.__streamlit = { MAIN_PAGE_BASE_URL: "http://example.com/foo" }
 
       sendForwardMessage("newSession", {
         ...NEW_SESSION_JSON,
@@ -5240,11 +4833,11 @@ describe("App.hasReceivedNewSession flag behavior", () => {
   describe("Connection Error Handling", () => {
     const triggerConnectionError = (
       connectionManager: ConnectionManager,
-      errorDetails: ErrorDetails
+      errorMessage: string
     ): void => {
       act(() => {
         // @ts-expect-error - connectionManager.props is private
-        connectionManager.props.onConnectionError(errorDetails)
+        connectionManager.props.onConnectionError(errorMessage)
       })
     }
 
@@ -5253,9 +4846,10 @@ describe("App.hasReceivedNewSession flag behavior", () => {
         renderApp(getProps())
         const connectionManager = getMockConnectionManager(false)
 
-        triggerConnectionError(connectionManager, {
-          message: "Network error: Unable to connect",
-        })
+        triggerConnectionError(
+          connectionManager,
+          "Network error: Unable to connect"
+        )
 
         // Verify error dialog and message are displayed
         expect(screen.getByText("Connection error")).toBeVisible()
@@ -5269,9 +4863,7 @@ describe("App.hasReceivedNewSession flag behavior", () => {
         const connectionManager = getMockConnectionManager(false)
 
         // First error
-        triggerConnectionError(connectionManager, {
-          message: "Connection lost",
-        })
+        triggerConnectionError(connectionManager, "Connection lost")
 
         expect(screen.getByText("Connection error")).toBeVisible()
 
@@ -5285,9 +4877,7 @@ describe("App.hasReceivedNewSession flag behavior", () => {
         expect(screen.queryByText("Connection error")).toBeNull()
 
         // Second error should not display
-        triggerConnectionError(connectionManager, {
-          message: "Another connection error",
-        })
+        triggerConnectionError(connectionManager, "Another connection error")
 
         expect(screen.queryByText("Connection error")).toBeNull()
       })
@@ -5310,9 +4900,7 @@ describe("App.hasReceivedNewSession flag behavior", () => {
         })
 
         // Trigger error
-        triggerConnectionError(connectionManager, {
-          message: "Connection lost",
-        })
+        triggerConnectionError(connectionManager, "Connection lost")
 
         // Dialog should not be displayed
         expect(screen.queryByText("Connection error")).toBeNull()
@@ -5327,15 +4915,16 @@ describe("App.hasReceivedNewSession flag behavior", () => {
         )
       })
 
-      it("displays error with DialogErrorMessage formatting", () => {
+      it("displays error with StreamlitMarkdown formatting", () => {
         renderApp(getProps())
         const connectionManager = getMockConnectionManager(false)
 
-        triggerConnectionError(connectionManager, {
-          message: "Network Error: Unable to connect to server",
-        })
+        triggerConnectionError(
+          connectionManager,
+          "**Network Error**: Unable to connect to server"
+        )
 
-        // Verify both error dialog and error message are displayed
+        // Verify both error dialog and markdown content are displayed
         expect(screen.getByText("Connection error")).toBeVisible()
         expect(screen.getByText(/Network Error/)).toBeVisible()
       })
@@ -5347,9 +4936,7 @@ describe("App.hasReceivedNewSession flag behavior", () => {
         const connectionManager = getMockConnectionManager(false)
 
         // Trigger connection error
-        triggerConnectionError(connectionManager, {
-          message: "Connection lost",
-        })
+        triggerConnectionError(connectionManager, "Connection lost")
 
         expect(screen.getByText("Connection error")).toBeVisible()
 
@@ -5370,9 +4957,7 @@ describe("App.hasReceivedNewSession flag behavior", () => {
         })
 
         // New error should be displayed after reconnection
-        triggerConnectionError(connectionManager, {
-          message: "New connection error",
-        })
+        triggerConnectionError(connectionManager, "New connection error")
 
         expect(screen.getByText("Connection error")).toBeVisible()
         expect(screen.getByText(/New connection error/)).toBeVisible()
@@ -5399,9 +4984,7 @@ describe("App.hasReceivedNewSession flag behavior", () => {
         })
 
         // Trigger connection error
-        triggerConnectionError(connectionManager, {
-          message: "Connection lost",
-        })
+        triggerConnectionError(connectionManager, "Connection lost")
 
         expect(screen.getByText("Connection error")).toBeVisible()
 
@@ -5421,9 +5004,7 @@ describe("App.hasReceivedNewSession flag behavior", () => {
         const connectionManager = getMockConnectionManager(false)
 
         // First, show a connection error dialog
-        triggerConnectionError(connectionManager, {
-          message: "Connection lost",
-        })
+        triggerConnectionError(connectionManager, "Connection lost")
 
         expect(screen.getByText("Connection error")).toBeVisible()
 
@@ -5492,11 +5073,11 @@ describe("App.hasReceivedNewSession flag behavior", () => {
         const connectionManager = getMockConnectionManager(false)
 
         // Trigger multiple errors
-        triggerConnectionError(connectionManager, { message: "Error 1" })
+        triggerConnectionError(connectionManager, "Error 1")
 
-        triggerConnectionError(connectionManager, { message: "Error 2" })
+        triggerConnectionError(connectionManager, "Error 2")
 
-        triggerConnectionError(connectionManager, { message: "Error 3" })
+        triggerConnectionError(connectionManager, "Error 3")
 
         // Should only show the latest error
         expect(screen.getByText("Connection error")).toBeVisible()
@@ -5510,7 +5091,7 @@ describe("App.hasReceivedNewSession flag behavior", () => {
         const connectionManager = getMockConnectionManager(false)
 
         // First error
-        triggerConnectionError(connectionManager, { message: "First error" })
+        triggerConnectionError(connectionManager, "First error")
 
         expect(screen.getByText("Connection error")).toBeVisible()
 
@@ -5537,7 +5118,7 @@ describe("App.hasReceivedNewSession flag behavior", () => {
         })
 
         // Error should still not display (dismissal persists)
-        triggerConnectionError(connectionManager, { message: "Another error" })
+        triggerConnectionError(connectionManager, "Another error")
 
         expect(screen.queryByText("Connection error")).toBeNull()
 
@@ -5548,9 +5129,7 @@ describe("App.hasReceivedNewSession flag behavior", () => {
           )
         })
 
-        triggerConnectionError(connectionManager, {
-          message: "Error after reconnect",
-        })
+        triggerConnectionError(connectionManager, "Error after reconnect")
 
         expect(screen.getByText("Connection error")).toBeVisible()
       })
@@ -5627,9 +5206,7 @@ describe("App.hasReceivedNewSession flag behavior", () => {
         })
 
         // Try to trigger connection error
-        triggerConnectionError(connectionManager, {
-          message: "Error while disconnected",
-        })
+        triggerConnectionError(connectionManager, "Error while disconnected")
 
         // Should still show error dialog even when disconnected
         expect(screen.getByText("Connection error")).toBeVisible()

@@ -39,16 +39,8 @@ page_with_material_icon = st.Page(
 )
 
 # Test passing st.Page objects to st.page_link
-st.page_link(
-    page_with_icon,
-    label="Page Link with Icon from st.Page",
-    query_params={"foo": ["bar", "baz"]},
-)
-st.page_link(
-    page_with_material_icon,
-    label="Page Link with Material Icon from st.Page",
-    query_params=[("foo", "bar"), ("baz", "qux")],
-)
+st.page_link(page_with_icon, label="Page Link with Icon from st.Page")
+st.page_link(page_with_material_icon, label="Page Link with Material Icon from st.Page")
 
 # Test overriding page icons in st.page_link
 st.page_link(page_with_icon, label="Override Page Icon from st.Page", icon="🔥")
@@ -75,11 +67,3 @@ with st.sidebar:
 with st.container(key="custom_theme"):
     st.page_link("http://www.example.com", label="Custom Theme Example")
     st.button("Button Example", type="primary")
-
-
-st.page_link(
-    "http://www.example.com",
-    label="Icon Right",
-    icon="🌎",
-    icon_position="right",
-)

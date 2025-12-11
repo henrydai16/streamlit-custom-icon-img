@@ -14,32 +14,12 @@
  * limitations under the License.
  */
 
-// Mock StreamlitConfig using global mock state (see vitest.setup.ts)
-vi.mock("@streamlit/utils", async () => {
-  const actual = await vi.importActual("@streamlit/utils")
-  return {
-    ...actual,
-    get StreamlitConfig() {
-      return globalThis.__mockStreamlitConfig
-    },
-  }
-})
-
 import axios, { AxiosHeaders } from "axios"
 import MockAdapter from "axios-mock-adapter"
 
 import { buildHttpUri } from "@streamlit/utils"
 
 import { DefaultStreamlitEndpoints } from "./DefaultStreamlitEndpoints"
-
-// Mock the dynamic import to return the same axios instance we're using for testing
-vi.mock("axios", async importOriginal => {
-  const actual = await importOriginal<typeof import("axios")>()
-  return {
-    ...actual,
-    default: actual.default,
-  }
-})
 
 const MOCK_SERVER_URI = {
   protocol: "http:",
@@ -147,7 +127,8 @@ describe("DefaultStreamlitEndpoints", () => {
     })
 
     beforeEach(() => {
-      globalThis.__mockStreamlitConfig = {}
+      // Reset window.__streamlit before each test
+      window.__streamlit = undefined
     })
 
     it("builds URL correctly for streamlit-served media when DOWNLOAD_ASSETS_BASE_URL is not set", () => {
@@ -158,8 +139,9 @@ describe("DefaultStreamlitEndpoints", () => {
     })
 
     it("builds URL correctly when DOWNLOAD_ASSETS_BASE_URL is set", () => {
-      globalThis.__mockStreamlitConfig.DOWNLOAD_ASSETS_BASE_URL =
-        "https://downloads.example.com/assets"
+      window.__streamlit = {
+        DOWNLOAD_ASSETS_BASE_URL: "https://downloads.example.com/assets",
+      }
       const url = endpoints.buildDownloadUrl("/media/1234567890.pdf")
       expect(url).toBe(
         "https://downloads.example.com/assets/media/1234567890.pdf"
@@ -521,25 +503,19 @@ describe("DefaultStreamlitEndpoints", () => {
   // Test our private csrfRequest() API, which is responsible for setting
   // the "X-Xsrftoken" header.
   describe("csrfRequest()", () => {
+    const spyRequest = vi.spyOn(axios, "request")
     let prevDocumentCookie: string
-    let mockRequest: ReturnType<typeof vi.fn<typeof axios.request>>
 
     beforeEach(() => {
       prevDocumentCookie = document.cookie
       document.cookie = "_streamlit_xsrf=mockXsrfCookie;"
-      // Create a mock for axios.request that will be used by the dynamic import
-      mockRequest = vi
-        .fn<typeof axios.request>()
-        .mockResolvedValue({ data: {} } as never)
-      vi.spyOn(axios, "request").mockImplementation(mockRequest)
     })
 
     afterEach(() => {
       document.cookie = prevDocumentCookie
-      vi.restoreAllMocks()
     })
 
-    it("sets token when csrfEnabled: true", async () => {
+    it("sets token when csrfEnabled: true", () => {
       const endpoints = new DefaultStreamlitEndpoints({
         getServerUri: () => MOCK_SERVER_URI,
         csrfEnabled: true,
@@ -548,16 +524,16 @@ describe("DefaultStreamlitEndpoints", () => {
 
       const url = buildHttpUri(MOCK_SERVER_URI, "mockUrl")
       // @ts-expect-error
-      await endpoints.csrfRequest(url, {})
+      void endpoints.csrfRequest(url, {})
 
-      expect(mockRequest).toHaveBeenCalledWith({
+      expect(spyRequest).toHaveBeenCalledWith({
         headers: { "X-Xsrftoken": "mockXsrfCookie" },
         withCredentials: true,
         url,
       })
     })
 
-    it("omits token when csrfEnabled: false", async () => {
+    it("omits token when csrfEnabled: false", () => {
       const endpoints = new DefaultStreamlitEndpoints({
         getServerUri: () => MOCK_SERVER_URI,
         csrfEnabled: false,
@@ -566,9 +542,9 @@ describe("DefaultStreamlitEndpoints", () => {
 
       const url = buildHttpUri(MOCK_SERVER_URI, "mockUrl")
       // @ts-expect-error
-      await endpoints.csrfRequest(url, {})
+      void endpoints.csrfRequest(url, {})
 
-      expect(mockRequest).toHaveBeenCalledWith({
+      expect(spyRequest).toHaveBeenCalledWith({
         url,
       })
     })
@@ -577,7 +553,7 @@ describe("DefaultStreamlitEndpoints", () => {
   describe("checkSourceUrlResponse", () => {
     it("sends error to host if error on response", async () => {
       // Mock fetch for checkSourceUrlResponse - response is not ok
-      globalThis.fetch = vi.fn(() =>
+      global.fetch = vi.fn(() =>
         Promise.resolve({
           ok: false,
           status: 404,
@@ -620,7 +596,7 @@ describe("DefaultStreamlitEndpoints", () => {
       })
 
       // Mock fetch for checkSourceUrlResponse - fetch fails
-      globalThis.fetch = vi.fn(() => Promise.reject(new Error("mockError")))
+      global.fetch = vi.fn(() => Promise.reject(new Error("mockError")))
 
       const sendClientErrorToHostSpy = vi.spyOn(
         endpoints,

@@ -31,7 +31,6 @@ import {
   BaseButtonKind,
   DynamicIcon,
   Icon,
-  isKeyboardEventFromEditableTarget,
   Placement,
   ScriptRunState,
   Timer,
@@ -128,14 +127,9 @@ const StatusWidget: React.FC<StatusWidgetProps> = ({
     }
   }
 
-  const handleKeyDown = (
-    keyName: string,
-    keyboardEvent?: KeyboardEvent
-  ): void => {
-    // NOTE: 'r' and 'c' are handled at the App level.
-    // See `isKeyboardEventFromEditableTarget` for editable/shadow DOM behavior;
-    // we suppress the "Always rerun" hotkey while the user is typing.
-    if (keyName === "a" && !isKeyboardEventFromEditableTarget(keyboardEvent)) {
+  const handleKeyDown = (keyName: string): void => {
+    // NOTE: 'r' is handled at the App Level
+    if (keyName === "a") {
       handleAlwaysRerunClick()
     }
   }

@@ -14,18 +14,8 @@
  * limitations under the License.
  */
 
-// Mock StreamlitConfig using global mock state (see vitest.setup.ts)
-vi.mock("@streamlit/utils", async () => {
-  const actual = await vi.importActual("@streamlit/utils")
-  return {
-    ...actual,
-    get StreamlitConfig() {
-      return globalThis.__mockStreamlitConfig
-    },
-  }
-})
-
-import { zip } from "lodash-es"
+import axios from "axios"
+import zip from "lodash/zip"
 import { default as WS } from "vitest-websocket-mock"
 
 import { BackMsg } from "@streamlit/protobuf"
@@ -37,7 +27,6 @@ import {
 } from "./constants"
 import { doInitPings } from "./DoInitPings"
 import { mockEndpoints } from "./testUtils"
-import { ErrorDetails, OnRetry } from "./types"
 import { Args, WebsocketConnection } from "./WebsocketConnection"
 
 const MOCK_ALLOWED_ORIGINS_CONFIG = {
@@ -45,93 +34,36 @@ const MOCK_ALLOWED_ORIGINS_CONFIG = {
   useExternalAuthToken: false,
 }
 
-const MOCK_HOST_CONFIG_RESPONSE = MOCK_ALLOWED_ORIGINS_CONFIG
+const MOCK_HOST_CONFIG_RESPONSE = {
+  data: MOCK_ALLOWED_ORIGINS_CONFIG,
+}
 
 const MOCK_HEALTH_RESPONSE = { status: "ok" }
 
-/**
- * Helper to create a successful fetch Response
- */
-function createSuccessResponse(data: unknown): Response {
-  return new Response(JSON.stringify(data), {
-    status: 200,
-    statusText: "OK",
-    headers: { "Content-Type": "application/json" },
-  })
-}
-
-/**
- * Helper to create an error fetch Response (non-2xx status)
- */
-function createErrorResponse(
-  status: number,
-  statusText: string,
-  data?: unknown
-): Response {
-  return new Response(data ? JSON.stringify(data) : "", {
-    status,
-    statusText,
-    headers: { "Content-Type": "application/json" },
-  })
-}
-
-/**
- * Helper to create an AbortError (simulates timeout)
- */
-function createAbortError(): DOMException {
-  return new DOMException("The operation was aborted.", "AbortError")
-}
-
-/**
- * Helper to create a network error (TypeError from fetch)
- */
-function createNetworkError(message = "Failed to fetch"): TypeError {
-  return new TypeError(message)
-}
-
-// Sets up fetch mock to fail a specific number of times before succeeding
-function setupFetchMockWithFailures(
+// Sets up axios get mock to fail a specific number of times before succeeding
+function setupAxiosMockWithFailures(
   retryCount: number,
-  errorType: "response" | "network" | "timeout",
-  responseOptions?: { status: number; statusText: string; data?: unknown }
-): typeof fetch {
-  const mock = vi.fn()
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any -- TODO: Replace 'any' with a more specific type.
+  errorObj: any
+): ReturnType<typeof vi.fn> {
+  const mockImplementation = vi.fn()
+  axios.get = mockImplementation
 
   // Each "totalTries" increment involves cycling through all URIs
-  // Each URI requires 2 fetch calls (health + config)
+  // Each URI requires 2 axios calls (health + config)
   // So total failed calls needed = retryCount * numUris * 2
   const totalFailedCalls = retryCount * 2 * 2
 
-  // Setup all the rejected/error calls
+  // Setup all the rejected calls
   for (let i = 0; i < totalFailedCalls; i++) {
-    if (errorType === "timeout") {
-      ;(mock as ReturnType<typeof vi.fn>).mockRejectedValueOnce(
-        createAbortError()
-      )
-    } else if (errorType === "network") {
-      ;(mock as ReturnType<typeof vi.fn>).mockRejectedValueOnce(
-        createNetworkError()
-      )
-    } else if (errorType === "response" && responseOptions) {
-      ;(mock as ReturnType<typeof vi.fn>).mockResolvedValueOnce(
-        createErrorResponse(
-          responseOptions.status,
-          responseOptions.statusText,
-          responseOptions.data
-        )
-      )
-    }
+    mockImplementation.mockRejectedValueOnce(errorObj)
   }
 
   // Add final successful calls to break the loop
-  ;(mock as ReturnType<typeof vi.fn>).mockResolvedValueOnce(
-    createSuccessResponse(MOCK_HEALTH_RESPONSE)
-  ) // healthzUri success
-  ;(mock as ReturnType<typeof vi.fn>).mockResolvedValueOnce(
-    createSuccessResponse(MOCK_HOST_CONFIG_RESPONSE)
-  ) // hostConfigUri success
+  mockImplementation.mockResolvedValueOnce("") // healthzUri success
+  mockImplementation.mockResolvedValueOnce(MOCK_HOST_CONFIG_RESPONSE) // hostConfigUri success
 
-  return mock
+  return mockImplementation
 }
 
 /** Create mock WebsocketConnection arguments */
@@ -158,23 +90,16 @@ function createMockArgs(overrides?: Partial<Args>): Args {
   }
 }
 
-/** Create a robust fetch mock that handles any number of HTTP requests */
-function createFetchMock(): typeof fetch {
+/** Create a robust axios mock that handles any number of HTTP requests */
+function createAxiosMock(): ReturnType<typeof vi.fn> {
   let callCount = 0
-  const mock = vi
-    .fn<typeof fetch>()
-    .mockImplementation(
-      async (_input: RequestInfo | URL, _init?: RequestInit) => {
-        callCount++
-        // Alternate between health check (empty string) and host config responses
-        return Promise.resolve(
-          callCount % 2 === 1
-            ? createSuccessResponse({})
-            : createSuccessResponse(MOCK_HOST_CONFIG_RESPONSE)
-        )
-      }
+  return vi.fn().mockImplementation(() => {
+    callCount++
+    // Alternate between health check (empty string) and host config responses
+    return Promise.resolve(
+      callCount % 2 === 1 ? "" : MOCK_HOST_CONFIG_RESPONSE
     )
-  return mock
+  })
 }
 
 describe("doInitPings", () => {
@@ -200,24 +125,24 @@ describe("doInitPings", () => {
     setAllowedOrigins: vi.fn(),
   }
 
-  let originalFetch: typeof globalThis.fetch
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any -- TODO: Replace 'any' with a more specific type.
+  let originalAxiosGet: any
 
   // Helper function to create retry callbacks that advance timers
   const createTimerAdvancingRetryCallback = (
     originalCallback?: typeof MOCK_PING_DATA.retryCallback
-  ): OnRetry => {
-    const callback: OnRetry = (totalTries, errorDetails, retryTimeout) => {
+  ): ReturnType<typeof vi.fn> => {
+    return vi.fn((_times, _errorNode, timeout) => {
       if (originalCallback) {
-        originalCallback(totalTries, errorDetails, retryTimeout)
+        originalCallback(_times, _errorNode, timeout)
       }
-      vi.advanceTimersByTime(retryTimeout)
-    }
-    return vi.fn(callback)
+      vi.advanceTimersByTime(timeout)
+    })
   }
 
   beforeEach(() => {
     vi.useFakeTimers()
-    originalFetch = globalThis.fetch
+    originalAxiosGet = axios.get
     MOCK_PING_DATA.retryCallback = vi.fn()
     MOCK_PING_DATA.setAllowedOrigins = vi.fn()
   })
@@ -225,15 +150,15 @@ describe("doInitPings", () => {
   afterEach(() => {
     vi.clearAllTimers()
     vi.useRealTimers()
-    globalThis.fetch = originalFetch
-    globalThis.__mockStreamlitConfig = {}
+    axios.get = originalAxiosGet
+    window.__streamlit = undefined
   })
 
   it("calls the /_stcore/health endpoint when pinging server", async () => {
-    globalThis.fetch = vi
+    axios.get = vi
       .fn()
-      .mockResolvedValueOnce(createSuccessResponse(MOCK_HEALTH_RESPONSE))
-      .mockResolvedValueOnce(createSuccessResponse(MOCK_HOST_CONFIG_RESPONSE))
+      .mockResolvedValueOnce(MOCK_HEALTH_RESPONSE)
+      .mockResolvedValueOnce(MOCK_HOST_CONFIG_RESPONSE)
 
     const { promise } = doInitPings(
       MOCK_PING_DATA.uri,
@@ -250,13 +175,12 @@ describe("doInitPings", () => {
     )
   })
 
-  it("makes the host config call using StreamlitConfig.HOST_CONFIG_BASE_URL if set", async () => {
-    globalThis.__mockStreamlitConfig.HOST_CONFIG_BASE_URL =
-      "https://example.com:1234"
-    globalThis.fetch = vi
+  it("makes the host config call using window.__streamlit.HOST_CONFIG_BASE_URL if set", async () => {
+    window.__streamlit = { HOST_CONFIG_BASE_URL: "https://example.com:1234" }
+    axios.get = vi
       .fn()
-      .mockResolvedValueOnce(createSuccessResponse(MOCK_HEALTH_RESPONSE))
-      .mockResolvedValueOnce(createSuccessResponse(MOCK_HOST_CONFIG_RESPONSE))
+      .mockResolvedValueOnce(MOCK_HEALTH_RESPONSE)
+      .mockResolvedValueOnce(MOCK_HOST_CONFIG_RESPONSE)
 
     const { promise } = doInitPings(
       MOCK_PING_DATA.uri,
@@ -271,18 +195,18 @@ describe("doInitPings", () => {
     expect(MOCK_PING_DATA.setAllowedOrigins).toHaveBeenCalledWith(
       MOCK_ALLOWED_ORIGINS_CONFIG
     )
-    // Verify the second call was to the custom host config URL
-    expect(globalThis.fetch).toHaveBeenCalledWith(
+    // @ts-expect-error
+    expect(axios.get.mock.calls[1]).toEqual([
       "https://example.com:1234/_stcore/host-config",
-      expect.any(Object)
-    )
+      { timeout: 15000 },
+    ])
   })
 
   it("returns the uri index and sets hostConfig for the first successful ping (0)", async () => {
-    globalThis.fetch = vi
+    axios.get = vi
       .fn()
-      .mockResolvedValueOnce(createSuccessResponse({}))
-      .mockResolvedValueOnce(createSuccessResponse(MOCK_HOST_CONFIG_RESPONSE))
+      .mockResolvedValueOnce("")
+      .mockResolvedValueOnce(MOCK_HOST_CONFIG_RESPONSE)
 
     const { promise } = doInitPings(
       MOCK_PING_DATA.uri,
@@ -300,14 +224,14 @@ describe("doInitPings", () => {
   })
 
   it("returns the uri index and sets hostConfig for the first successful ping (1)", async () => {
-    globalThis.fetch = vi
+    axios.get = vi
       .fn()
-      // First Connection attempt - network error
-      .mockRejectedValueOnce(createNetworkError())
-      .mockResolvedValueOnce(createSuccessResponse(MOCK_HOST_CONFIG_RESPONSE))
-      // Second Connection attempt - success
-      .mockResolvedValueOnce(createSuccessResponse({}))
-      .mockResolvedValueOnce(createSuccessResponse(MOCK_HOST_CONFIG_RESPONSE))
+      // First Connection attempt
+      .mockRejectedValueOnce(new Error(""))
+      .mockResolvedValueOnce(MOCK_HOST_CONFIG_RESPONSE)
+      // Second Connection attempt
+      .mockResolvedValueOnce("")
+      .mockResolvedValueOnce(MOCK_HOST_CONFIG_RESPONSE)
 
     const retryCallback = createTimerAdvancingRetryCallback()
 
@@ -333,14 +257,14 @@ describe("doInitPings", () => {
   it("calls retry with the corresponding error message if there was an error", async () => {
     const TEST_ERROR_MESSAGE = "ERROR_MESSAGE"
 
-    globalThis.fetch = vi
+    axios.get = vi
       .fn()
-      // First Connection attempt - network error with message
-      .mockRejectedValueOnce(createNetworkError(TEST_ERROR_MESSAGE))
-      .mockResolvedValueOnce(createSuccessResponse(MOCK_HOST_CONFIG_RESPONSE))
-      // Second Connection attempt - success
-      .mockResolvedValueOnce(createSuccessResponse({}))
-      .mockResolvedValueOnce(createSuccessResponse(MOCK_HOST_CONFIG_RESPONSE))
+      // First Connection attempt
+      .mockRejectedValueOnce(new Error(TEST_ERROR_MESSAGE))
+      .mockResolvedValueOnce(MOCK_HOST_CONFIG_RESPONSE)
+      // Second Connection attempt
+      .mockResolvedValueOnce("")
+      .mockResolvedValueOnce(MOCK_HOST_CONFIG_RESPONSE)
 
     const retryCallback = createTimerAdvancingRetryCallback(
       MOCK_PING_DATA.retryCallback
@@ -361,22 +285,22 @@ describe("doInitPings", () => {
 
     expect(MOCK_PING_DATA.retryCallback).toHaveBeenCalledWith(
       1,
-      expect.objectContaining({
-        message: expect.stringContaining("Streamlit server is not responding"),
-      }),
+      TEST_ERROR_MESSAGE,
       expect.anything()
     )
   })
 
-  it("calls retry with 'Connection timed out.' when fetch times out (AbortError)", async () => {
-    globalThis.fetch = vi
+  it("calls retry with 'Connection timed out.' when the error code is `ECONNABORTED`", async () => {
+    const TEST_ERROR = { code: "ECONNABORTED" }
+
+    axios.get = vi
       .fn()
-      // First Connection attempt - timeout
-      .mockRejectedValueOnce(createAbortError())
-      .mockResolvedValueOnce(createSuccessResponse(MOCK_HOST_CONFIG_RESPONSE))
-      // Second Connection attempt - success
-      .mockResolvedValueOnce(createSuccessResponse({}))
-      .mockResolvedValueOnce(createSuccessResponse(MOCK_HOST_CONFIG_RESPONSE))
+      // First Connection attempt
+      .mockRejectedValueOnce(TEST_ERROR)
+      .mockResolvedValueOnce(MOCK_HOST_CONFIG_RESPONSE)
+      // Second Connection attempt
+      .mockResolvedValueOnce("")
+      .mockResolvedValueOnce(MOCK_HOST_CONFIG_RESPONSE)
 
     const retryCallback = createTimerAdvancingRetryCallback(
       MOCK_PING_DATA.retryCallback
@@ -397,44 +321,85 @@ describe("doInitPings", () => {
 
     expect(MOCK_PING_DATA.retryCallback).toHaveBeenCalledWith(
       1,
-      { message: "Connection timed out." },
+      "Connection timed out.",
       expect.anything()
     )
   })
 
-  it("calls retry with 'Streamlit server is not responding. Are you connected to the internet?' when there is a network error", async () => {
-    globalThis.fetch = vi
-      .fn()
-      // First Connection attempt - network error
-      .mockRejectedValueOnce(createNetworkError())
-      .mockResolvedValueOnce(createSuccessResponse(MOCK_HOST_CONFIG_RESPONSE))
-      // Second Connection attempt - success
-      .mockResolvedValueOnce(createSuccessResponse({}))
-      .mockResolvedValueOnce(createSuccessResponse(MOCK_HOST_CONFIG_RESPONSE))
-
-    const retryCallback = createTimerAdvancingRetryCallback(
-      MOCK_PING_DATA.retryCallback
-    )
-
-    const { promise } = doInitPings(
-      MOCK_PING_DATA.uri,
-      MOCK_PING_DATA.timeoutMs,
-      MOCK_PING_DATA.maxTimeoutMs,
-      retryCallback,
-      MOCK_PING_DATA.sendClientError,
-      MOCK_PING_DATA.setAllowedOrigins
-    )
-
-    // Run any remaining timers to complete the ping process
-    await vi.runAllTimersAsync()
-    await promise
-
-    expect(MOCK_PING_DATA.retryCallback).toHaveBeenCalledWith(
-      1,
-      {
-        message:
-          "Streamlit server is not responding. Are you connected to the internet?",
+  it("calls retry with 'Streamlit server is not responding. Are you connected to the internet?' when there is no response", async () => {
+    const TEST_ERROR = {
+      response: {
+        status: 0,
       },
+    }
+
+    axios.get = vi
+      .fn()
+      // First Connection attempt
+      .mockRejectedValueOnce(TEST_ERROR)
+      .mockResolvedValueOnce(MOCK_HOST_CONFIG_RESPONSE)
+      // Second Connection attempt
+      .mockResolvedValueOnce("")
+      .mockResolvedValueOnce(MOCK_HOST_CONFIG_RESPONSE)
+
+    const retryCallback = createTimerAdvancingRetryCallback(
+      MOCK_PING_DATA.retryCallback
+    )
+
+    const { promise } = doInitPings(
+      MOCK_PING_DATA.uri,
+      MOCK_PING_DATA.timeoutMs,
+      MOCK_PING_DATA.maxTimeoutMs,
+      retryCallback,
+      MOCK_PING_DATA.sendClientError,
+      MOCK_PING_DATA.setAllowedOrigins
+    )
+
+    // Run any remaining timers to complete the ping process
+    await vi.runAllTimersAsync()
+    await promise
+
+    expect(MOCK_PING_DATA.retryCallback).toHaveBeenCalledWith(
+      1,
+      "Streamlit server is not responding. Are you connected to the internet?",
+      expect.anything()
+    )
+  })
+
+  it("calls retry with 'Streamlit server is not responding. Are you connected to the internet?' when the request was made but no response was received", async () => {
+    const TEST_ERROR = {
+      request: {},
+    }
+
+    axios.get = vi
+      .fn()
+      // First Connection attempt
+      .mockRejectedValueOnce(TEST_ERROR)
+      .mockResolvedValueOnce(MOCK_HOST_CONFIG_RESPONSE)
+      // Second Connection attempt
+      .mockResolvedValueOnce("")
+      .mockResolvedValueOnce(MOCK_HOST_CONFIG_RESPONSE)
+
+    const retryCallback = createTimerAdvancingRetryCallback(
+      MOCK_PING_DATA.retryCallback
+    )
+
+    const { promise } = doInitPings(
+      MOCK_PING_DATA.uri,
+      MOCK_PING_DATA.timeoutMs,
+      MOCK_PING_DATA.maxTimeoutMs,
+      retryCallback,
+      MOCK_PING_DATA.sendClientError,
+      MOCK_PING_DATA.setAllowedOrigins
+    )
+
+    // Run any remaining timers to complete the ping process
+    await vi.runAllTimersAsync()
+    await promise
+
+    expect(MOCK_PING_DATA.retryCallback).toHaveBeenCalledWith(
+      1,
+      "Streamlit server is not responding. Are you connected to the internet?",
       expect.anything()
     )
   })
@@ -458,14 +423,20 @@ describe("doInitPings", () => {
       ] as URL[],
     }
 
-    globalThis.fetch = vi
+    const TEST_ERROR = {
+      response: {
+        status: 0,
+      },
+    }
+
+    axios.get = vi
       .fn()
-      // First Connection attempt - network error
-      .mockRejectedValueOnce(createNetworkError())
-      .mockResolvedValueOnce(createSuccessResponse(MOCK_HOST_CONFIG_RESPONSE))
-      // Second Connection attempt - success
-      .mockResolvedValueOnce(createSuccessResponse({}))
-      .mockResolvedValueOnce(createSuccessResponse(MOCK_HOST_CONFIG_RESPONSE))
+      // First Connection attempt
+      .mockRejectedValueOnce(TEST_ERROR)
+      .mockResolvedValueOnce(MOCK_HOST_CONFIG_RESPONSE)
+      // Second Connection attempt
+      .mockResolvedValueOnce("")
+      .mockResolvedValueOnce(MOCK_HOST_CONFIG_RESPONSE)
 
     const retryCallback = createTimerAdvancingRetryCallback(
       MOCK_PING_DATA_LOCALHOST.retryCallback
@@ -492,18 +463,24 @@ describe("doInitPings", () => {
   })
 
   it("calls retry with corresponding fragment when the status is 403 (forbidden)", async () => {
+    const TEST_ERROR = {
+      response: {
+        status: 403,
+      },
+    }
+
     const forbiddenMarkdown = `Cannot connect to Streamlit (HTTP status: 403).
 
 If you are trying to access a Streamlit app running on another server, this could be due to the app's [CORS](${CORS_ERROR_MESSAGE_DOCUMENTATION_LINK}) settings.`
 
-    globalThis.fetch = vi
+    axios.get = vi
       .fn()
-      // First Connection attempt - 403 error
-      .mockResolvedValueOnce(createErrorResponse(403, "Forbidden"))
-      .mockResolvedValueOnce(createSuccessResponse(MOCK_HOST_CONFIG_RESPONSE))
-      // Second Connection attempt - success
-      .mockResolvedValueOnce(createSuccessResponse({}))
-      .mockResolvedValueOnce(createSuccessResponse(MOCK_HOST_CONFIG_RESPONSE))
+      // First Connection attempt
+      .mockRejectedValueOnce(TEST_ERROR)
+      .mockResolvedValueOnce(MOCK_HOST_CONFIG_RESPONSE)
+      // Second Connection attempt
+      .mockResolvedValueOnce("")
+      .mockResolvedValueOnce(MOCK_HOST_CONFIG_RESPONSE)
 
     const retryCallback = createTimerAdvancingRetryCallback(
       MOCK_PING_DATA.retryCallback
@@ -524,22 +501,27 @@ If you are trying to access a Streamlit app running on another server, this coul
 
     expect(MOCK_PING_DATA.retryCallback).toHaveBeenCalledWith(
       1,
-      { message: forbiddenMarkdown },
+      forbiddenMarkdown,
       expect.anything()
     )
   })
 
   it("calls retry with 'Connection failed with status ...' for any status code other than 0, 403, and 2xx", async () => {
-    globalThis.fetch = vi
+    const TEST_ERROR = {
+      response: {
+        status: 500,
+        data: "TEST_DATA",
+      },
+    }
+
+    axios.get = vi
       .fn()
-      // First Connection attempt - 500 error
-      .mockResolvedValueOnce(
-        createErrorResponse(500, "Internal Server Error", "TEST_DATA")
-      )
-      .mockResolvedValueOnce(createSuccessResponse(MOCK_HOST_CONFIG_RESPONSE))
-      // Second Connection attempt - success
-      .mockResolvedValueOnce(createSuccessResponse({}))
-      .mockResolvedValueOnce(createSuccessResponse(MOCK_HOST_CONFIG_RESPONSE))
+      // First Connection attempt
+      .mockRejectedValueOnce(TEST_ERROR)
+      .mockResolvedValueOnce(MOCK_HOST_CONFIG_RESPONSE)
+      // Second Connection attempt
+      .mockResolvedValueOnce("")
+      .mockResolvedValueOnce(MOCK_HOST_CONFIG_RESPONSE)
 
     const retryCallback = createTimerAdvancingRetryCallback(
       MOCK_PING_DATA.retryCallback
@@ -560,27 +542,32 @@ If you are trying to access a Streamlit app running on another server, this coul
 
     expect(MOCK_PING_DATA.retryCallback).toHaveBeenCalledWith(
       1,
-      {
-        message: "Connection failed with status 500, and response:",
-        codeBlock: "TEST_DATA",
-      },
+      `Connection failed with status ${TEST_ERROR.response.status}, ` +
+        "and response:\n```\n" +
+        TEST_ERROR.response.data +
+        "\n```",
       expect.anything()
     )
   })
 
   it("calls retry with 'Connection failed with status ...' for any status code other than 0, 403, and 2xx with an object response", async () => {
-    const TEST_DATA = { message: "TEST_DATA" }
+    const TEST_ERROR = {
+      response: {
+        status: 500,
+        data: {
+          message: "TEST_DATA",
+        },
+      },
+    }
 
-    globalThis.fetch = vi
+    axios.get = vi
       .fn()
-      // First Connection attempt - 500 error with object data
-      .mockResolvedValueOnce(
-        createErrorResponse(500, "Internal Server Error", TEST_DATA)
-      )
-      .mockResolvedValueOnce(createSuccessResponse(MOCK_HOST_CONFIG_RESPONSE))
-      // Second Connection attempt - success
-      .mockResolvedValueOnce(createSuccessResponse({}))
-      .mockResolvedValueOnce(createSuccessResponse(MOCK_HOST_CONFIG_RESPONSE))
+      // First Connection attempt
+      .mockRejectedValueOnce(TEST_ERROR)
+      .mockResolvedValueOnce(MOCK_HOST_CONFIG_RESPONSE)
+      // Second Connection attempt
+      .mockResolvedValueOnce("")
+      .mockResolvedValueOnce(MOCK_HOST_CONFIG_RESPONSE)
 
     const retryCallback = createTimerAdvancingRetryCallback(
       MOCK_PING_DATA.retryCallback
@@ -601,35 +588,37 @@ If you are trying to access a Streamlit app running on another server, this coul
 
     expect(MOCK_PING_DATA.retryCallback).toHaveBeenCalledWith(
       1,
-      {
-        message: "Connection failed with status 500, and response:",
-        codeBlock: JSON.stringify(TEST_DATA, null, 2),
-      },
+      `Connection failed with status ${TEST_ERROR.response.status}, ` +
+        "and response:\n```\n" +
+        JSON.stringify(TEST_ERROR.response.data, null, 2) +
+        "\n```",
       expect.anything()
     )
   })
 
   it("calls retry with correct total tries", async () => {
-    globalThis.fetch = vi
+    const TEST_ERROR_MESSAGE = "TEST_ERROR_MESSAGE"
+
+    axios.get = vi
       .fn()
       // First Connection attempt
-      .mockRejectedValueOnce(createNetworkError())
-      .mockResolvedValueOnce(createSuccessResponse(MOCK_HOST_CONFIG_RESPONSE))
+      .mockRejectedValueOnce(TEST_ERROR_MESSAGE)
+      .mockResolvedValueOnce(MOCK_HOST_CONFIG_RESPONSE)
       // Second Connection attempt
-      .mockRejectedValueOnce(createNetworkError())
-      .mockResolvedValueOnce(createSuccessResponse(MOCK_HOST_CONFIG_RESPONSE))
+      .mockRejectedValueOnce(TEST_ERROR_MESSAGE)
+      .mockResolvedValueOnce(MOCK_HOST_CONFIG_RESPONSE)
       // Third Connection attempt
-      .mockRejectedValueOnce(createNetworkError())
-      .mockResolvedValueOnce(createSuccessResponse(MOCK_HOST_CONFIG_RESPONSE))
+      .mockRejectedValueOnce(TEST_ERROR_MESSAGE)
+      .mockResolvedValueOnce(MOCK_HOST_CONFIG_RESPONSE)
       // Fourth Connection attempt
-      .mockRejectedValueOnce(createNetworkError())
-      .mockResolvedValueOnce(createSuccessResponse(MOCK_HOST_CONFIG_RESPONSE))
+      .mockRejectedValueOnce(TEST_ERROR_MESSAGE)
+      .mockResolvedValueOnce(MOCK_HOST_CONFIG_RESPONSE)
       // Fifth Connection attempt
-      .mockRejectedValueOnce(createNetworkError())
-      .mockResolvedValueOnce(createSuccessResponse(MOCK_HOST_CONFIG_RESPONSE))
+      .mockRejectedValueOnce(TEST_ERROR_MESSAGE)
+      .mockResolvedValueOnce(MOCK_HOST_CONFIG_RESPONSE)
       // Final Attempt (to avoid infinite loop)
-      .mockResolvedValueOnce(createSuccessResponse({}))
-      .mockResolvedValueOnce(createSuccessResponse(MOCK_HOST_CONFIG_RESPONSE))
+      .mockResolvedValueOnce("")
+      .mockResolvedValueOnce(MOCK_HOST_CONFIG_RESPONSE)
 
     const retryCallback = createTimerAdvancingRetryCallback(
       MOCK_PING_DATA.retryCallback
@@ -652,31 +641,33 @@ If you are trying to access a Streamlit app running on another server, this coul
   })
 
   it("has increasing but capped retry backoff", async () => {
-    globalThis.fetch = vi
+    const TEST_ERROR_MESSAGE = "TEST_ERROR_MESSAGE"
+
+    axios.get = vi
       .fn()
       // First Connection attempt
-      .mockRejectedValueOnce(createNetworkError())
-      .mockResolvedValueOnce(createSuccessResponse(MOCK_HOST_CONFIG_RESPONSE))
+      .mockRejectedValueOnce(TEST_ERROR_MESSAGE)
+      .mockResolvedValueOnce(MOCK_HOST_CONFIG_RESPONSE)
       // Second Connection attempt
-      .mockRejectedValueOnce(createNetworkError())
-      .mockResolvedValueOnce(createSuccessResponse(MOCK_HOST_CONFIG_RESPONSE))
+      .mockRejectedValueOnce(TEST_ERROR_MESSAGE)
+      .mockResolvedValueOnce(MOCK_HOST_CONFIG_RESPONSE)
       // Third Connection attempt
-      .mockRejectedValueOnce(createNetworkError())
-      .mockResolvedValueOnce(createSuccessResponse(MOCK_HOST_CONFIG_RESPONSE))
+      .mockRejectedValueOnce(TEST_ERROR_MESSAGE)
+      .mockResolvedValueOnce(MOCK_HOST_CONFIG_RESPONSE)
       // Fourth Connection attempt
-      .mockRejectedValueOnce(createNetworkError())
-      .mockResolvedValueOnce(createSuccessResponse(MOCK_HOST_CONFIG_RESPONSE))
+      .mockRejectedValueOnce(TEST_ERROR_MESSAGE)
+      .mockResolvedValueOnce(MOCK_HOST_CONFIG_RESPONSE)
       // Fifth Connection attempt
-      .mockRejectedValueOnce(createNetworkError())
-      .mockResolvedValueOnce(createSuccessResponse(MOCK_HOST_CONFIG_RESPONSE))
+      .mockRejectedValueOnce(TEST_ERROR_MESSAGE)
+      .mockResolvedValueOnce(MOCK_HOST_CONFIG_RESPONSE)
       // Final Attempt (to avoid infinite loop)
-      .mockResolvedValueOnce(createSuccessResponse({}))
-      .mockResolvedValueOnce(createSuccessResponse(MOCK_HOST_CONFIG_RESPONSE))
+      .mockResolvedValueOnce("")
+      .mockResolvedValueOnce(MOCK_HOST_CONFIG_RESPONSE)
 
     const timeouts: number[] = []
     const retryCallback = (
       _times: number,
-      _errorDetails: ErrorDetails,
+      _errorNode: React.ReactNode,
       timeout: number
     ): void => {
       timeouts.push(timeout)
@@ -687,7 +678,6 @@ If you are trying to access a Streamlit app running on another server, this coul
     const { promise } = doInitPings(
       [
         {
-          protocol: "http:",
           hostname: "not.a.real.host",
           port: "3000",
           pathname: "/",
@@ -717,31 +707,33 @@ If you are trying to access a Streamlit app running on another server, this coul
   })
 
   it("backs off independently for each target url", async () => {
-    globalThis.fetch = vi
+    const TEST_ERROR_MESSAGE = "TEST_ERROR_MESSAGE"
+
+    axios.get = vi
       .fn()
       // First Connection attempt
-      .mockRejectedValueOnce(createNetworkError())
-      .mockResolvedValueOnce(createSuccessResponse(MOCK_HOST_CONFIG_RESPONSE))
+      .mockRejectedValueOnce(TEST_ERROR_MESSAGE)
+      .mockResolvedValueOnce(MOCK_HOST_CONFIG_RESPONSE)
       // Second Connection attempt
-      .mockRejectedValueOnce(createNetworkError())
-      .mockResolvedValueOnce(createSuccessResponse(MOCK_HOST_CONFIG_RESPONSE))
+      .mockRejectedValueOnce(TEST_ERROR_MESSAGE)
+      .mockResolvedValueOnce(MOCK_HOST_CONFIG_RESPONSE)
       // Third Connection attempt
-      .mockRejectedValueOnce(createNetworkError())
-      .mockResolvedValueOnce(createSuccessResponse(MOCK_HOST_CONFIG_RESPONSE))
+      .mockRejectedValueOnce(TEST_ERROR_MESSAGE)
+      .mockResolvedValueOnce(MOCK_HOST_CONFIG_RESPONSE)
       // Fourth Connection attempt
-      .mockRejectedValueOnce(createNetworkError())
-      .mockResolvedValueOnce(createSuccessResponse(MOCK_HOST_CONFIG_RESPONSE))
+      .mockRejectedValueOnce(TEST_ERROR_MESSAGE)
+      .mockResolvedValueOnce(MOCK_HOST_CONFIG_RESPONSE)
       // Fifth Connection attempt
-      .mockRejectedValueOnce(createNetworkError())
-      .mockResolvedValueOnce(createSuccessResponse(MOCK_HOST_CONFIG_RESPONSE))
+      .mockRejectedValueOnce(TEST_ERROR_MESSAGE)
+      .mockResolvedValueOnce(MOCK_HOST_CONFIG_RESPONSE)
       // Final Attempt (to avoid infinite loop)
-      .mockResolvedValueOnce(createSuccessResponse({}))
-      .mockResolvedValueOnce(createSuccessResponse(MOCK_HOST_CONFIG_RESPONSE))
+      .mockResolvedValueOnce("")
+      .mockResolvedValueOnce(MOCK_HOST_CONFIG_RESPONSE)
 
     const timeouts: number[] = []
     const retryCallback = (
       _times: number,
-      _errorDetails: ErrorDetails,
+      _errorNode: React.ReactNode,
       timeout: number
     ): void => {
       timeouts.push(timeout)
@@ -770,31 +762,33 @@ If you are trying to access a Streamlit app running on another server, this coul
   })
 
   it("resets timeout each ping call", async () => {
-    globalThis.fetch = vi
+    const TEST_ERROR_MESSAGE = "TEST_ERROR_MESSAGE"
+
+    axios.get = vi
       .fn()
       // First Connection attempt
-      .mockRejectedValueOnce(createNetworkError())
-      .mockResolvedValueOnce(createSuccessResponse(MOCK_HOST_CONFIG_RESPONSE))
+      .mockRejectedValueOnce(TEST_ERROR_MESSAGE)
+      .mockResolvedValueOnce(MOCK_HOST_CONFIG_RESPONSE)
       // Second Connection attempt
-      .mockRejectedValueOnce(createNetworkError())
-      .mockResolvedValueOnce(createSuccessResponse(MOCK_HOST_CONFIG_RESPONSE))
+      .mockRejectedValueOnce(TEST_ERROR_MESSAGE)
+      .mockResolvedValueOnce(MOCK_HOST_CONFIG_RESPONSE)
       // Third Connection attempt (successful)
-      .mockResolvedValueOnce(createSuccessResponse({}))
-      .mockResolvedValueOnce(createSuccessResponse(MOCK_HOST_CONFIG_RESPONSE))
+      .mockResolvedValueOnce("")
+      .mockResolvedValueOnce(MOCK_HOST_CONFIG_RESPONSE)
       // Fourth Connection attempt
-      .mockRejectedValueOnce(createNetworkError())
-      .mockResolvedValueOnce(createSuccessResponse(MOCK_HOST_CONFIG_RESPONSE))
+      .mockRejectedValueOnce(TEST_ERROR_MESSAGE)
+      .mockResolvedValueOnce(MOCK_HOST_CONFIG_RESPONSE)
       // Fifth Connection attempt
-      .mockRejectedValueOnce(createNetworkError())
-      .mockResolvedValueOnce(createSuccessResponse(MOCK_HOST_CONFIG_RESPONSE))
+      .mockRejectedValueOnce(TEST_ERROR_MESSAGE)
+      .mockResolvedValueOnce(MOCK_HOST_CONFIG_RESPONSE)
       // Final Attempt (to avoid infinite loop)
-      .mockResolvedValueOnce(createSuccessResponse({}))
-      .mockResolvedValueOnce(createSuccessResponse(MOCK_HOST_CONFIG_RESPONSE))
+      .mockResolvedValueOnce("")
+      .mockResolvedValueOnce(MOCK_HOST_CONFIG_RESPONSE)
 
     const timeouts: number[] = []
     const retryCallback = (
       _times: number,
-      _errorDetails: ErrorDetails,
+      _errorNode: React.ReactNode,
       timeout: number
     ): void => {
       timeouts.push(timeout)
@@ -805,7 +799,6 @@ If you are trying to access a Streamlit app running on another server, this coul
     const { promise: promise1 } = doInitPings(
       [
         {
-          protocol: "http:",
           hostname: "not.a.real.host",
           port: "3000",
           pathname: "/",
@@ -825,7 +818,7 @@ If you are trying to access a Streamlit app running on another server, this coul
     const timeouts2: number[] = []
     const retryCallback2 = (
       _times: number,
-      _errorDetails: ErrorDetails,
+      _errorNode: React.ReactNode,
       timeout: number
     ): void => {
       timeouts2.push(timeout)
@@ -836,7 +829,6 @@ If you are trying to access a Streamlit app running on another server, this coul
     const { promise: promise2 } = doInitPings(
       [
         {
-          protocol: "http:",
           hostname: "not.a.real.host",
           port: "3000",
           pathname: "/",
@@ -859,15 +851,56 @@ If you are trying to access a Streamlit app running on another server, this coul
   })
 
   describe("calls sendClientError when we've reached connection error threshold", () => {
+    it("with status = 0 response", async () => {
+      const sendClientErrorSpy = vi.fn()
+
+      // We need to mock axios.get to simulate connection error threshold
+      axios.get = setupAxiosMockWithFailures(MAX_RETRIES_BEFORE_CLIENT_ERROR, {
+        response: {
+          status: 0,
+          statusText: "No response",
+          config: {
+            url: "https://example.com/health",
+          },
+        },
+      })
+
+      const retryCallback = createTimerAdvancingRetryCallback()
+
+      const { promise } = doInitPings(
+        MOCK_PING_DATA.uri,
+        MOCK_PING_DATA.timeoutMs,
+        MOCK_PING_DATA.maxTimeoutMs,
+        retryCallback,
+        sendClientErrorSpy,
+        MOCK_PING_DATA.setAllowedOrigins
+      )
+
+      // Run any remaining timers to complete the ping process
+      await vi.runAllTimersAsync()
+      await promise
+
+      // Verify that sendClientError was called with the expected arguments
+      expect(sendClientErrorSpy).toHaveBeenCalledWith(
+        "Response received with status 0",
+        "No response",
+        "/health"
+      )
+    })
+
     it("with status = 403 response", async () => {
       const sendClientErrorSpy = vi.fn()
 
-      // We need to mock fetch to simulate connection error threshold
-      globalThis.fetch = setupFetchMockWithFailures(
-        MAX_RETRIES_BEFORE_CLIENT_ERROR,
-        "response",
-        { status: 403, statusText: "Forbidden" }
-      )
+      // We need to mock axios.get to simulate connection error threshold
+      axios.get = setupAxiosMockWithFailures(MAX_RETRIES_BEFORE_CLIENT_ERROR, {
+        response: {
+          status: 403,
+          statusText: "Forbidden",
+          config: {
+            url: "https://example.com/health",
+          },
+        },
+      })
 
       const retryCallback = createTimerAdvancingRetryCallback()
 
@@ -887,19 +920,23 @@ If you are trying to access a Streamlit app running on another server, this coul
       expect(sendClientErrorSpy).toHaveBeenCalledWith(
         403,
         "Forbidden",
-        expect.any(String)
+        "/health"
       )
     })
 
     it("with status = 500 response", async () => {
       const sendClientErrorSpy = vi.fn()
 
-      // We need to mock fetch to simulate connection error threshold
-      globalThis.fetch = setupFetchMockWithFailures(
-        MAX_RETRIES_BEFORE_CLIENT_ERROR,
-        "response",
-        { status: 500, statusText: "Internal Server Error" }
-      )
+      // We need to mock axios.get to simulate connection error threshold
+      axios.get = setupAxiosMockWithFailures(MAX_RETRIES_BEFORE_CLIENT_ERROR, {
+        response: {
+          status: 500,
+          statusText: "Internal Server Error",
+          config: {
+            url: "https://example.com/health",
+          },
+        },
+      })
 
       const retryCallback = createTimerAdvancingRetryCallback()
 
@@ -919,19 +956,19 @@ If you are trying to access a Streamlit app running on another server, this coul
       expect(sendClientErrorSpy).toHaveBeenCalledWith(
         500,
         "Internal Server Error",
-        expect.any(String)
+        "/health"
       )
     })
 
-    it("with network error", async () => {
+    it("with request error", async () => {
       const sendClientErrorSpy = vi.fn()
 
-      // We need to mock fetch to simulate connection error threshold
-      globalThis.fetch = setupFetchMockWithFailures(
-        MAX_RETRIES_BEFORE_CLIENT_ERROR,
-        "network",
-        undefined
-      )
+      // We need to mock axios.get to simulate connection error threshold
+      axios.get = setupAxiosMockWithFailures(MAX_RETRIES_BEFORE_CLIENT_ERROR, {
+        request: {
+          path: "https://example.com/health",
+        },
+      })
 
       const retryCallback = createTimerAdvancingRetryCallback()
 
@@ -950,8 +987,8 @@ If you are trying to access a Streamlit app running on another server, this coul
 
       expect(sendClientErrorSpy).toHaveBeenCalledWith(
         "No response received from server",
-        "Network error",
-        expect.any(String)
+        undefined,
+        "/health"
       )
     })
   })
@@ -960,20 +997,21 @@ If you are trying to access a Streamlit app running on another server, this coul
 describe("WebsocketConnection", () => {
   let client: WebsocketConnection
   let server: WS
-  let originalFetch: typeof globalThis.fetch
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any -- TODO: Replace 'any' with a more specific type.
+  let originalAxiosGet: any
 
   beforeEach(() => {
     vi.useFakeTimers()
     server = new WS("ws://localhost:1234/_stcore/stream")
 
-    originalFetch = globalThis.fetch
-    globalThis.fetch = createFetchMock()
+    originalAxiosGet = axios.get
+    axios.get = createAxiosMock()
 
     client = new WebsocketConnection(createMockArgs())
   })
 
   afterEach(async () => {
-    globalThis.fetch = originalFetch
+    axios.get = originalAxiosGet
 
     // @ts-expect-error
     if (client.websocket) {
@@ -1032,7 +1070,6 @@ describe("WebsocketConnection", () => {
     // Advance fake timers to allow connection process to complete
     await vi.runAllTimersAsync()
     await server.connected
-
     // @ts-expect-error
     const sendSpy = vi.spyOn(client.websocket, "send")
 
@@ -1062,70 +1099,24 @@ describe("WebsocketConnection", () => {
 })
 
 describe("WebsocketConnection auth token handling", () => {
-  let originalFetch: typeof globalThis.fetch
-
-  let websocketSpy: (url: string, protocols?: string | string[]) => void
-  let originalWebSocket: typeof WebSocket
   // eslint-disable-next-line @typescript-eslint/no-explicit-any -- TODO: Replace 'any' with a more specific type.
-  let pingServerSpy: any
-
-  class MockWebSocket {
-    public url: string
-    public protocols?: string | string[]
-    public binaryType = "blob"
-    public readyState = 0
-
-    constructor(url: string, protocols?: string | string[]) {
-      this.url = url
-      this.protocols = protocols
-    }
-
-    public addEventListener(
-      _type: string,
-      _listener: (event: Event) => void
-    ): void {
-      // No-op: auth tests only care that listeners can be registered
-    }
-
-    public close(): void {
-      this.readyState = 3
-    }
-
-    public send(_data: unknown): void {
-      // No-op: auth tests don't assert on sent data
-    }
-  }
+  let originalAxiosGet: any
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any -- TODO: Replace 'any' with a more specific type.
+  let websocketSpy: any
+  let server: WS
 
   beforeEach(() => {
-    websocketSpy = vi.fn()
-    originalWebSocket = globalThis.WebSocket
+    server = new WS("ws://localhost:1234/_stcore/stream")
+    websocketSpy = vi.spyOn(window, "WebSocket")
 
-    // Provide a minimal WebSocket implementation for auth tests that
-    // records constructor arguments and supports the methods our code uses.
-    const MockWebSocketWithSpy = class extends MockWebSocket {
-      constructor(url: string, protocols?: string | string[]) {
-        websocketSpy(url, protocols)
-        super(url, protocols)
-      }
-    }
-
-    globalThis.WebSocket = MockWebSocketWithSpy as unknown as typeof WebSocket
-
-    originalFetch = globalThis.fetch
-    globalThis.fetch = createFetchMock()
-
-    // Prevent the internal ping loop from scheduling timers or websockets
-    // for these auth-only tests.
-    pingServerSpy = vi
-      // eslint-disable-next-line @typescript-eslint/no-explicit-any -- TODO: Replace 'any' with a more specific type.
-      .spyOn(WebsocketConnection.prototype as any, "pingServer")
-      .mockResolvedValue(undefined)
+    originalAxiosGet = axios.get
+    axios.get = createAxiosMock()
   })
 
   afterEach(() => {
-    globalThis.fetch = originalFetch
-    globalThis.WebSocket = originalWebSocket
-    pingServerSpy.mockRestore()
+    axios.get = originalAxiosGet
+
+    server.close()
   })
 
   it("always sets first Sec-WebSocket-Protocol option to 'streamlit'", async () => {

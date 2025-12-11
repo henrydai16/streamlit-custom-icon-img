@@ -30,7 +30,7 @@ describe("Dataframe Tooltip", () => {
     clearTooltip: vi.fn(),
   }
 
-  it("renders the tooltip with provided content", () => {
+  test("renders the tooltip with provided content", () => {
     render(<Tooltip {...defaultProps} />)
 
     const tooltipContent = screen.getByText("This is a tooltip.")
@@ -39,7 +39,7 @@ describe("Dataframe Tooltip", () => {
     expect(tooltipContent).toHaveStyle("font-weight: 600")
   })
 
-  it("renders the tooltip at the correct position", () => {
+  test("renders the tooltip at the correct position", () => {
     const customPositionProps: TooltipProps = {
       top: 200,
       left: 300,

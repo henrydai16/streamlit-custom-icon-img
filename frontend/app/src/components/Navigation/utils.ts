@@ -14,7 +14,7 @@
  * limitations under the License.
  */
 
-import { groupBy } from "lodash-es"
+import groupBy from "lodash/groupBy"
 
 import { IAppPage } from "@streamlit/protobuf"
 

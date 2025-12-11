@@ -19,7 +19,8 @@
  * the add row functionality for dataframe, table & charts.
  */
 
-import { range, zip } from "lodash-es"
+import range from "lodash/range"
+import zip from "lodash/zip"
 
 import { Data, IndexData } from "./arrowParseUtils"
 import {

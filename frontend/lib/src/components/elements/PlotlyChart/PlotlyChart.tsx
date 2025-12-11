@@ -41,13 +41,6 @@ import { applyTheming, handleSelection, sendEmptySelection } from "./utils"
 
 // Minimum width for Plotly charts
 const MIN_WIDTH = 150
-
-/**
- * The timeout duration (milliseconds) for resetting selection info within the plotly figure.
- * This is required to ensure the reset executes after the onUpdate callback,
- * preventing the selection state from being immediately overwritten due to plotly's update cycle.
- */
-const RESET_SELECTION_TIMEOUT_MS = 50
 // Default height for Plotly charts when no height is specified
 const DEFAULT_PLOTLY_HEIGHT = 450
 
@@ -76,6 +69,11 @@ export interface PlotlyChartProps {
   disableFullscreenMode?: boolean
   width: number
 }
+
+/**
+ * Note: we do not have any React-testing-library tests because Plotly doesn't support it
+ * https://github.com/plotly/react-plotly.js/issues/176
+ */
 
 export function PlotlyChart({
   element,
@@ -363,22 +361,23 @@ export function PlotlyChart({
           setPlotlyFigure((prevFigure: PlotlyFigureType) => {
             return {
               ...prevFigure,
-              data: prevFigure.data.map((trace: Plotly.Data) => {
+              // eslint-disable-next-line @typescript-eslint/no-explicit-any -- TODO: Replace 'any' with a more specific type.
+              data: prevFigure.data.map((trace: any) => {
                 return {
                   ...trace,
                   // Set to null to clear the selection an empty
                   // array here would still show everything as opaque
                   selectedpoints: null,
-                } as Plotly.Data
+                }
               }),
               layout: {
                 ...prevFigure.layout,
                 // selections is not part of the plotly typing:
                 selections: [],
-              } as PlotlyFigureType["layout"],
+              },
             }
           })
-        }, RESET_SELECTION_TIMEOUT_MS)
+        }, 50)
       }
     },
     // We are using element.id here instead of element since we don't

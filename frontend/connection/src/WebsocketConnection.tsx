@@ -37,7 +37,6 @@ import {
 } from "./DoInitPings"
 import { ForwardMsgCache } from "./ForwardMessageCache"
 import {
-  ErrorDetails,
   Event,
   IHostConfigResponse,
   OnConnectionStateChange,
@@ -191,7 +190,7 @@ export class WebsocketConnection {
    * timeout fires. This field stores the timer ID from setTimeout, so we can
    * cancel it if needed.
    */
-  private wsConnectionTimeout?: ReturnType<typeof setTimeout>
+  private wsConnectionTimeout?: NodeJS.Timeout | number
 
   constructor(props: Args) {
     this.args = props
@@ -215,10 +214,7 @@ export class WebsocketConnection {
   }
 
   // This should only be called inside stepFsm().
-  private setFsmState(
-    state: ConnectionState,
-    errDetails?: ErrorDetails
-  ): void {
+  private setFsmState(state: ConnectionState, errMsg?: string): void {
     LOG.info(`New state: ${state}`)
     this.state = state
 
@@ -233,7 +229,7 @@ export class WebsocketConnection {
         break
     }
 
-    this.args.onConnectionStateChange(state, errDetails)
+    this.args.onConnectionStateChange(state, errMsg)
 
     // Perform post-callback actions when entering certain states.
     switch (this.state) {
@@ -277,9 +273,7 @@ export class WebsocketConnection {
       )
       // If we get a fatal error, we transition to DISCONNECTED_FOREVER
       // regardless of our current state.
-      this.setFsmState(ConnectionState.DISCONNECTED_FOREVER, {
-        message: errMsg || "Unknown error",
-      })
+      this.setFsmState(ConnectionState.DISCONNECTED_FOREVER, errMsg)
       return
     }
 

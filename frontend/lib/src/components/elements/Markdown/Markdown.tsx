@@ -48,45 +48,33 @@ function Markdown({ element }: Readonly<MarkdownProps>): ReactElement {
     elementType === MarkdownProto.Type.NATIVE &&
     SINGLE_BADGE_REGEX.test(body.trim())
 
+  const markdown = (
+    <StreamlitMarkdown
+      isCaption={isCaption}
+      source={body}
+      allowHTML={allowHtml}
+    />
+  )
+
   let content: ReactElement
   if (help && isSingleBadgeOnly) {
     // For single badge markdown with help, show the BaseButtonTooltip
     content = (
       <BaseButtonTooltip help={help} containerWidth={false}>
-        <StreamlitMarkdown
-          isCaption={isCaption}
-          source={body}
-          allowHTML={allowHtml}
-        />
+        {markdown}
       </BaseButtonTooltip>
     )
-  } else if (help && isLatex) {
-    // For LaTeX with help, use the inline tooltip icon. Adding a directive
-    // breaks the LaTeX rendering, and we don't support text alignment for LaTeX.
+  } else if (help) {
+    // For other markdown with help, show the inline tooltip
     content = (
       <StyledLabelHelpWrapper isLatex={isLatex}>
-        <StreamlitMarkdown
-          isCaption={isCaption}
-          source={body}
-          allowHTML={allowHtml}
-        />
+        {markdown}
         <InlineTooltipIcon content={help} isLatex={isLatex} />
       </StyledLabelHelpWrapper>
     )
   } else {
-    // For other markdown, render with inline help icon
-    // Append help directive to markdown source so it renders inline
-    const source = help ? `${body} :help[${help}]` : body
-
-    content = (
-      <StyledLabelHelpWrapper isLatex={isLatex}>
-        <StreamlitMarkdown
-          isCaption={isCaption}
-          source={source}
-          allowHTML={allowHtml}
-        />
-      </StyledLabelHelpWrapper>
-    )
+    // No help provided, render markdown normally
+    content = markdown
   }
 
   return (

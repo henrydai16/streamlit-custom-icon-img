@@ -15,7 +15,7 @@
  */
 
 import { Field } from "apache-arrow"
-import { cloneDeep } from "lodash-es"
+import cloneDeep from "lodash/cloneDeep"
 
 import { Quiver } from "~lib/dataframes/Quiver"
 import {
@@ -47,19 +47,19 @@ describe("Quiver", () => {
       const mockElement = { data: UNICODE }
       const q = new Quiver(mockElement)
 
-      it("cssId", () => {
+      test("cssId", () => {
         expect(q.styler?.cssId).toBeUndefined()
       })
 
-      it("cssStyles", () => {
+      test("cssStyles", () => {
         expect(q.styler?.cssStyles).toBeUndefined()
       })
 
-      it("caption", () => {
+      test("caption", () => {
         expect(q.styler?.caption).toBeUndefined()
       })
 
-      it("dimensions", () => {
+      test("dimensions", () => {
         expect(q.dimensions).toStrictEqual({
           numHeaderRows: 1,
           numIndexColumns: 1,
@@ -70,7 +70,7 @@ describe("Quiver", () => {
         })
       })
 
-      it("indexNames", () => {
+      test("indexNames", () => {
         const currMockElement = { data: NAMED_INDEX }
         const currQ = new Quiver(currMockElement)
         expect(currQ.columnTypes[0]).toStrictEqual({
@@ -105,19 +105,19 @@ describe("Quiver", () => {
       }
       const q = new Quiver(mockElement)
 
-      it("cssId", () => {
+      test("cssId", () => {
         expect(q.styler?.cssId).toEqual("T_FAKE_UUID")
       })
 
-      it("cssStyles", () => {
+      test("cssStyles", () => {
         expect(q.styler?.cssStyles).toEqual("FAKE_CSS")
       })
 
-      it("caption", () => {
+      test("caption", () => {
         expect(q.styler?.caption).toEqual("FAKE_CAPTION")
       })
 
-      it("dimensions", () => {
+      test("dimensions", () => {
         expect(q.dimensions).toStrictEqual({
           numHeaderRows: 1,
           numIndexColumns: 1,
@@ -133,7 +133,7 @@ describe("Quiver", () => {
       const mockElement = { data: UNICODE }
       const q = new Quiver(mockElement)
 
-      it("index cell", () => {
+      test("index cell", () => {
         expect(q.getCell(0, 0)).toStrictEqual({
           type: "index",
           content: "i1",
@@ -153,7 +153,7 @@ describe("Quiver", () => {
         })
       })
 
-      it("data cell", () => {
+      test("data cell", () => {
         expect(q.getCell(0, 2)).toStrictEqual({
           type: "data",
           content: "1",
@@ -187,7 +187,7 @@ describe("Quiver", () => {
 
   describe("Display", () => {
     describe("Pandas index types", () => {
-      it("categorical", () => {
+      test("categorical", () => {
         const mockElement = { data: CATEGORICAL }
         const q = new Quiver(mockElement)
 
@@ -245,7 +245,7 @@ describe("Quiver", () => {
         ])
       })
 
-      it("date", () => {
+      test("date", () => {
         const mockElement = { data: DATE }
         const q = new Quiver(mockElement)
 
@@ -311,7 +311,7 @@ describe("Quiver", () => {
         ])
       })
 
-      it("float64", () => {
+      test("float64", () => {
         const mockElement = { data: FLOAT64 }
         const q = new Quiver(mockElement)
 
@@ -366,7 +366,7 @@ describe("Quiver", () => {
         ])
       })
 
-      it("int64", () => {
+      test("int64", () => {
         const mockElement = { data: INT64 }
         const q = new Quiver(mockElement)
 
@@ -421,7 +421,7 @@ describe("Quiver", () => {
         ])
       })
 
-      it("interval datetime64[ns]", () => {
+      test("interval datetime64[ns]", () => {
         const mockElement = { data: INTERVAL_DATETIME64 }
         const q = new Quiver(mockElement)
 
@@ -482,7 +482,7 @@ describe("Quiver", () => {
         ])
       })
 
-      it("interval float64", () => {
+      test("interval float64", () => {
         const mockElement = { data: INTERVAL_FLOAT64 }
         const q = new Quiver(mockElement)
 
@@ -541,7 +541,7 @@ describe("Quiver", () => {
         ])
       })
 
-      it("interval int64", () => {
+      test("interval int64", () => {
         const mockElement = { data: INTERVAL_INT64 }
         const q = new Quiver(mockElement)
 
@@ -600,7 +600,7 @@ describe("Quiver", () => {
         ])
       })
 
-      it("interval uint64", () => {
+      test("interval uint64", () => {
         const mockElement = { data: INTERVAL_UINT64 }
         const q = new Quiver(mockElement)
 
@@ -659,7 +659,7 @@ describe("Quiver", () => {
         ])
       })
 
-      it("range", () => {
+      test("range", () => {
         const mockElement = { data: RANGE }
         const q = new Quiver(mockElement)
 
@@ -720,7 +720,7 @@ describe("Quiver", () => {
         ])
       })
 
-      it("uint64", () => {
+      test("uint64", () => {
         const mockElement = { data: UINT64 }
         const q = new Quiver(mockElement)
 
@@ -775,7 +775,7 @@ describe("Quiver", () => {
         ])
       })
 
-      it("unicode", () => {
+      test("unicode", () => {
         const mockElement = { data: UNICODE }
         const q = new Quiver(mockElement)
 
@@ -832,7 +832,7 @@ describe("Quiver", () => {
     })
 
     describe("Special cases", () => {
-      it("empty", () => {
+      test("empty", () => {
         const mockElement = { data: EMPTY }
         const q = new Quiver(mockElement)
 
@@ -862,7 +862,7 @@ describe("Quiver", () => {
         ])
       })
 
-      it("multi-index", () => {
+      test("multi-index", () => {
         const mockElement = { data: MULTI }
         const q = new Quiver(mockElement)
 
@@ -938,7 +938,7 @@ describe("Quiver", () => {
 
   describe("Add rows", () => {
     describe("Pandas index types", () => {
-      it("categorical", () => {
+      test("categorical", () => {
         const mockElement = { data: CATEGORICAL }
         const q = new Quiver(mockElement)
 
@@ -1004,7 +1004,7 @@ describe("Quiver", () => {
         ])
       })
 
-      it("date", () => {
+      test("date", () => {
         const mockElement = { data: DATE }
         const q = new Quiver(mockElement)
 
@@ -1085,7 +1085,7 @@ describe("Quiver", () => {
         ])
       })
 
-      it("float64", () => {
+      test("float64", () => {
         const mockElement = { data: FLOAT64 }
         const q = new Quiver(mockElement)
 
@@ -1148,7 +1148,7 @@ describe("Quiver", () => {
         ])
       })
 
-      it("int64", () => {
+      test("int64", () => {
         const mockElement = { data: INT64 }
         const q = new Quiver(mockElement)
 
@@ -1211,7 +1211,7 @@ describe("Quiver", () => {
         ])
       })
 
-      it("interval datetime64[ns]", () => {
+      test("interval datetime64[ns]", () => {
         const mockElement = { data: INTERVAL_DATETIME64 }
         const q = new Quiver(mockElement)
 
@@ -1285,7 +1285,7 @@ describe("Quiver", () => {
         ])
       })
 
-      it("interval float64", () => {
+      test("interval float64", () => {
         const mockElement = { data: INTERVAL_FLOAT64 }
         const q = new Quiver(mockElement)
 
@@ -1356,7 +1356,7 @@ describe("Quiver", () => {
         ])
       })
 
-      it("interval int64", () => {
+      test("interval int64", () => {
         const mockElement = { data: INTERVAL_INT64 }
         const q = new Quiver(mockElement)
 
@@ -1423,7 +1423,7 @@ describe("Quiver", () => {
         ])
       })
 
-      it("interval uint64", () => {
+      test("interval uint64", () => {
         const mockElement = { data: INTERVAL_UINT64 }
         const q = new Quiver(mockElement)
 
@@ -1494,7 +1494,7 @@ describe("Quiver", () => {
         ])
       })
 
-      it("range", () => {
+      test("range", () => {
         const mockElement = { data: RANGE }
         const q = new Quiver(mockElement)
 
@@ -1563,7 +1563,7 @@ describe("Quiver", () => {
         ])
       })
 
-      it("uint64", () => {
+      test("uint64", () => {
         const mockElement = { data: UINT64 }
         const q = new Quiver(mockElement)
 
@@ -1626,7 +1626,7 @@ describe("Quiver", () => {
         ])
       })
 
-      it("unicode", () => {
+      test("unicode", () => {
         const mockElement = { data: UNICODE }
         const q = new Quiver(mockElement)
 
@@ -1700,7 +1700,7 @@ describe("Quiver", () => {
         expect(q).toEqual(qClone)
       })
 
-      it("multi-index", () => {
+      test("multi-index", () => {
         const mockElement = { data: MULTI }
         const q = new Quiver(mockElement)
 
@@ -1773,7 +1773,7 @@ describe("Quiver", () => {
         ])
       })
 
-      it("DataFrames with different column types", () => {
+      test("DataFrames with different column types", () => {
         const mockElement1 = { data: UNICODE }
         const mockElement2 = { data: DIFFERENT_COLUMN_TYPES }
         const q1 = new Quiver(mockElement1)

@@ -35,7 +35,7 @@ class ScreenCastRecorder {
 
   private mediaRecorder: MediaRecorder | null
 
-  private readonly onErrorOrStopCallback: () => void
+  private onErrorOrStopCallback: () => void
 
   /** True if the current browser likely supports screencasts. */
   public static isSupportedBrowser(): boolean {

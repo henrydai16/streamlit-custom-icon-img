@@ -14,7 +14,8 @@
  * limitations under the License.
  */
 
-import { merge, mergeWith } from "lodash-es"
+import merge from "lodash/merge"
+import mergeWith from "lodash/mergeWith"
 
 import {
   convertRemToPx,

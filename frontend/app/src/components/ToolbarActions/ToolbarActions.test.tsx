@@ -20,8 +20,7 @@ import { screen } from "@testing-library/react"
 import { userEvent } from "@testing-library/user-event"
 
 import { MetricsManager } from "@streamlit/app/src/MetricsManager"
-import { mockSessionInfo } from "@streamlit/lib"
-import { render } from "@streamlit/lib/testing"
+import { mockSessionInfo, render } from "@streamlit/lib"
 
 import ToolbarActions, {
   ActionButton,

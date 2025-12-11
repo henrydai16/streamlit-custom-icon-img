@@ -31,7 +31,7 @@ import { getDataArray } from "./arrowUtils"
 
 describe("Types of dataframe indexes as x axis", () => {
   describe("Supported", () => {
-    it("datetimetz", () => {
+    test("datetimetz", () => {
       const mockElement = { data: DATETIMETZ }
       const q = new Quiver(mockElement)
 
@@ -57,7 +57,7 @@ describe("Types of dataframe indexes as x axis", () => {
       ])
     })
 
-    it("date", () => {
+    test("date", () => {
       const mockElement = { data: DATE }
       const q = new Quiver(mockElement)
 
@@ -75,7 +75,7 @@ describe("Types of dataframe indexes as x axis", () => {
       ])
     })
 
-    it("datetime", () => {
+    test("datetime", () => {
       const mockElement = { data: DATETIME }
       const q = new Quiver(mockElement)
 
@@ -93,7 +93,7 @@ describe("Types of dataframe indexes as x axis", () => {
       ])
     })
 
-    it("float64", () => {
+    test("float64", () => {
       const mockElement = { data: FLOAT64 }
       const q = new Quiver(mockElement)
 
@@ -103,7 +103,7 @@ describe("Types of dataframe indexes as x axis", () => {
       ])
     })
 
-    it("int64", () => {
+    test("int64", () => {
       const mockElement = { data: INT64 }
       const q = new Quiver(mockElement)
       expect(getDataArray(q)).toEqual([
@@ -120,7 +120,7 @@ describe("Types of dataframe indexes as x axis", () => {
       ])
     })
 
-    it("range", () => {
+    test("range", () => {
       const mockElement = { data: RANGE }
       const q = new Quiver(mockElement)
 
@@ -130,7 +130,7 @@ describe("Types of dataframe indexes as x axis", () => {
       ])
     })
 
-    it("uint64", () => {
+    test("uint64", () => {
       const mockElement = { data: UINT64 }
       const q = new Quiver(mockElement)
       expect(getDataArray(q)).toEqual([
@@ -149,7 +149,7 @@ describe("Types of dataframe indexes as x axis", () => {
   })
 
   describe("Unsupported", () => {
-    it("categorical", () => {
+    test("categorical", () => {
       const mockElement = { data: CATEGORICAL }
       const q = new Quiver(mockElement)
       expect(getDataArray(q)).toEqual([
@@ -158,7 +158,7 @@ describe("Types of dataframe indexes as x axis", () => {
       ])
     })
 
-    it("unicode", () => {
+    test("unicode", () => {
       const mockElement = { data: UNICODE }
       const q = new Quiver(mockElement)
 

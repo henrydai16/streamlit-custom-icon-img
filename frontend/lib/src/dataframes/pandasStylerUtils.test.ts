@@ -14,7 +14,7 @@
  * limitations under the License.
  */
 
-import { describe, expect } from "vitest"
+import { describe, expect, test } from "vitest"
 
 import { getStyledCell, getStyledHeaders } from "./pandasStylerUtils"
 import { Quiver } from "./Quiver"
@@ -22,7 +22,7 @@ import { Quiver } from "./Quiver"
 const T_FAKE_UUID = "T_FAKE_UUID"
 
 describe("getStyledHeaders", () => {
-  it("returns correct headers for single-level headers", () => {
+  test("returns correct headers for single-level headers", () => {
     const mockQuiver = {
       dimensions: {
         numHeaderRows: 1,
@@ -45,7 +45,7 @@ describe("getStyledHeaders", () => {
     ])
   })
 
-  it("returns correct headers for multi-level headers", () => {
+  test("returns correct headers for multi-level headers", () => {
     const mockQuiver = {
       dimensions: {
         numHeaderRows: 2,
@@ -78,7 +78,7 @@ describe("getStyledHeaders", () => {
     ])
   })
 
-  it("handles empty data", () => {
+  test("handles empty data", () => {
     const mockQuiver = {
       dimensions: {
         numHeaderRows: 1,
@@ -99,7 +99,7 @@ describe("getStyledHeaders", () => {
 })
 
 describe("getStyledCell", () => {
-  it("returns undefined when no styler is present", () => {
+  test("returns undefined when no styler is present", () => {
     const mockQuiver = {
       dimensions: {
         numHeaderRows: 1,
@@ -116,7 +116,7 @@ describe("getStyledCell", () => {
     expect(cell).toBeUndefined()
   })
 
-  it("returns correct styling for index cells", () => {
+  test("returns correct styling for index cells", () => {
     const mockQuiver = {
       dimensions: {
         numHeaderRows: 1,
@@ -139,7 +139,7 @@ describe("getStyledCell", () => {
     })
   })
 
-  it("returns correct styling for data cells", () => {
+  test("returns correct styling for data cells", () => {
     const mockQuiver = {
       dimensions: {
         numHeaderRows: 1,
@@ -167,7 +167,7 @@ describe("getStyledCell", () => {
     })
   })
 
-  it("throws error for out of range row index", () => {
+  test("throws error for out of range row index", () => {
     const mockQuiver = {
       dimensions: {
         numHeaderRows: 1,
@@ -187,7 +187,7 @@ describe("getStyledCell", () => {
     )
   })
 
-  it("throws error for out of range column index", () => {
+  test("throws error for out of range column index", () => {
     const mockQuiver = {
       dimensions: {
         numHeaderRows: 1,

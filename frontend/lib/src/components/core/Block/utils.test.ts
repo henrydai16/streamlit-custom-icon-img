@@ -114,9 +114,12 @@ describe("convertKeyToClassName", () => {
     { input: "another$Test_case", expected: "st-key-another-Test_case" },
   ]
 
-  it.each(testCases)("converts $input to $expected", ({ input, expected }) => {
-    expect(convertKeyToClassName(input)).toBe(expected)
-  })
+  test.each(testCases)(
+    "converts $input to $expected",
+    ({ input, expected }) => {
+      expect(convertKeyToClassName(input)).toBe(expected)
+    }
+  )
 })
 
 describe("getKeyFromId", () => {
@@ -156,9 +159,12 @@ describe("getKeyFromId", () => {
     },
   ]
 
-  it.each(testCases)("extracts the key from $input", ({ input, expected }) => {
-    expect(getKeyFromId(input)).toBe(expected)
-  })
+  test.each(testCases)(
+    "extracts the key from $input",
+    ({ input, expected }) => {
+      expect(getKeyFromId(input)).toBe(expected)
+    }
+  )
 })
 
 describe("backwardsCompatibleColumnGapSize", () => {
@@ -190,7 +196,7 @@ describe("backwardsCompatibleColumnGapSize", () => {
     { gap: "large", expected: streamlit.GapSize.LARGE },
   ]
 
-  it.each(gapStringCases)(
+  test.each(gapStringCases)(
     "converts '$gap' gap to corresponding GapSize",
     ({ gap, expected }) => {
       const columnProto = { gap }
@@ -211,7 +217,7 @@ describe("backwardsCompatibleColumnGapSize", () => {
     },
   ]
 
-  it.each(fallbackCases)(
+  test.each(fallbackCases)(
     "returns GapSize.SMALL $description",
     ({ proto, expected }) => {
       expect(backwardsCompatibleColumnGapSize(proto)).toBe(expected)
@@ -255,7 +261,7 @@ describe("checkFlexContainerBackwardsCompatibile", () => {
     },
   ]
 
-  it.each(testCases)("$description", ({ blockProto, expected }) => {
+  test.each(testCases)("$description", ({ blockProto, expected }) => {
     expect(
       checkFlexContainerBackwardsCompatibile(blockProto as BlockProto)
     ).toBe(expected)
@@ -297,7 +303,7 @@ describe("getBorderBackwardsCompatible", () => {
     },
   ]
 
-  it.each(testCases)("$description", ({ blockProto, expected }) => {
+  test.each(testCases)("$description", ({ blockProto, expected }) => {
     expect(getBorderBackwardsCompatible(blockProto as BlockProto)).toBe(
       expected
     )

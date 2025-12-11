@@ -14,7 +14,7 @@
  * limitations under the License.
  */
 
-import { zip } from "lodash-es"
+import zip from "lodash/zip"
 
 import {
   FileUploaderState as FileUploaderStateProto,

@@ -18,12 +18,12 @@ import React from "react"
 
 import { screen } from "@testing-library/react"
 
-import { render } from "@streamlit/lib/testing"
+import { render } from "@streamlit/lib"
 
 import EventContainer from "./EventContainer"
 
 describe("EventContainer Component", () => {
-  it("renders Toast Container", () => {
+  test("renders Toast Container", () => {
     render(<EventContainer />)
 
     const toastContainer = screen.getByTestId("stToastContainer")

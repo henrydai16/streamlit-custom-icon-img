@@ -36,10 +36,9 @@ import { Placement } from "~lib/components/shared/Tooltip"
 import TooltipIcon from "~lib/components/shared/TooltipIcon"
 import { StyledWidgetLabelHelpInline } from "~lib/components/widgets/BaseWidget"
 import { useCalculatedDimensions } from "~lib/hooks/useCalculatedDimensions"
-import { formatNumber, isNumericString } from "~lib/util/formatNumber"
+import { getMetricBackgroundColor, getMetricColor } from "~lib/theme/getColors"
 import { labelVisibilityProtoValueToEnum } from "~lib/util/utils"
 
-import { getMetricBackgroundColor, getMetricColor } from "./metricColors"
 import {
   StyledMetricChart,
   StyledMetricContainer,
@@ -51,18 +50,6 @@ import {
 } from "./styled-components"
 
 const LARGE_DATASET_POINT_THRESHOLD = 1000
-
-/**
- * Safely format a numeric string, returning the original value if formatting fails.
- */
-function safeFormatNumber(value: string, format: string): string {
-  try {
-    return formatNumber(Number(value), format)
-  } catch {
-    // Fall back to original value if format is invalid
-    return value
-  }
-}
 
 /**
  * Returns a Vega-Lite spec for a metric chart.
@@ -264,7 +251,7 @@ function Metric({ element }: Readonly<MetricProps>): ReactElement {
 
   const { MetricDirection } = MetricProto
   const {
-    body: metricValue,
+    body,
     label,
     delta,
     direction,
@@ -274,19 +261,7 @@ function Metric({ element }: Readonly<MetricProps>): ReactElement {
     showBorder,
     chartData,
     chartType,
-    format,
   } = element
-
-  // Apply number formatting if a format is specified and the value is numeric
-  const formattedMetricValue =
-    format && isNumericString(metricValue)
-      ? safeFormatNumber(metricValue, format)
-      : metricValue
-
-  const formattedDelta =
-    format && delta && isNumericString(delta)
-      ? safeFormatNumber(delta, format)
-      : delta
 
   let metricDirection: EmotionIcon | null = null
 
@@ -296,9 +271,6 @@ function Metric({ element }: Readonly<MetricProps>): ReactElement {
       break
     case MetricDirection.UP:
       metricDirection = ArrowUpward
-      break
-    case MetricDirection.NONE:
-      // No arrow icon for NONE direction
       break
   }
 
@@ -359,20 +331,12 @@ function Metric({ element }: Readonly<MetricProps>): ReactElement {
           )}
         </StyledMetricLabelText>
         <StyledMetricValueText data-testid="stMetricValue">
-          <StyledTruncateText>
-            <StreamlitMarkdown
-              source={formattedMetricValue}
-              allowHTML={false}
-              isLabel // Treat the metric value with the label limitations.
-              inheritFont
-            />
-          </StyledTruncateText>
+          <StyledTruncateText> {body} </StyledTruncateText>
         </StyledMetricValueText>
         {deltaExists && (
           <StyledMetricDeltaText
             data-testid="stMetricDelta"
             metricColor={color}
-            showArrow={metricDirection !== null}
           >
             {metricDirection && (
               <Icon
@@ -386,14 +350,7 @@ function Metric({ element }: Readonly<MetricProps>): ReactElement {
                 margin={arrowMargin}
               />
             )}
-            <StyledTruncateText>
-              <StreamlitMarkdown
-                source={formattedDelta}
-                allowHTML={false}
-                isLabel // Treat the metric delta with the label limitations.
-                inheritFont
-              />
-            </StyledTruncateText>
+            <StyledTruncateText> {delta} </StyledTruncateText>
           </StyledMetricDeltaText>
         )}
       </StyledMetricContent>

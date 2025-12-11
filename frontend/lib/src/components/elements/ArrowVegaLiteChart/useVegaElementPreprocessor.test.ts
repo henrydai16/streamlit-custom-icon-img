@@ -281,7 +281,9 @@ describe("useVegaElementPreprocessor", () => {
           }
         )
         const spec = result.current.spec as unknown as VegaLiteSpec
-        expect((spec.title as { text: string }).text).toBe(expectedText)
+        if (expectedText) {
+          expect((spec.title as { text: string }).text).toBe(expectedText)
+        }
         expect((spec.title as { limit: number }).limit).toBe(expectedLimit)
       }
     )

@@ -23,7 +23,8 @@ import React, {
   useState,
 } from "react"
 
-import { isEqual, zip } from "lodash-es"
+import isEqual from "lodash/isEqual"
+import zip from "lodash/zip"
 import { flushSync } from "react-dom"
 import { FileRejection } from "react-dropzone"
 

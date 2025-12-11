@@ -20,7 +20,7 @@
 export class CircularBuffer<T> {
   private _buffer: T[]
 
-  private readonly _size: number
+  private _size: number
 
   private _index: number
 

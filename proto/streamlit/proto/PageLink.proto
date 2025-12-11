@@ -19,8 +19,6 @@ syntax = "proto3";
 option java_package = "com.snowflake.apps.streamlit";
 option java_outer_classname = "PageLinkProto";
 
-import "streamlit/proto/ButtonLikeIconPosition.proto";
-
 message PageLink {
   string page = 1;
   string label = 2;
@@ -30,6 +28,4 @@ message PageLink {
   optional bool use_container_width = 6;
   bool disabled = 7;
   bool external = 8;
-  string query_string = 9;
-  streamlit.ButtonLikeIconPosition icon_position = 10;
 }

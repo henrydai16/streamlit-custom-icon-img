@@ -14,27 +14,19 @@
  * limitations under the License.
  */
 
-import React, { useMemo } from "react"
+import React from "react"
 
 import { DynamicIcon } from "~lib/components/shared/Icon"
 import StreamlitMarkdown from "~lib/components/shared/StreamlitMarkdown"
-import { formatShortcutForDisplay } from "~lib/hooks/useRegisterShortcut"
 import { IconSize } from "~lib/theme"
-import { isFromMac } from "~lib/util/utils"
 
-import {
-  StyledButtonLabel,
-  StyledButtonMainLabel,
-  StyledButtonShortcut,
-} from "./styled-components"
+import { StyledButtonLabel } from "./styled-components"
 
 export interface DynamicButtonLabelProps {
   icon?: string
   label?: string
   iconSize?: IconSize
   useSmallerFont?: boolean
-  iconPosition?: "left" | "right"
-  shortcut?: string | null
 }
 
 export const DynamicButtonLabel = ({
@@ -42,37 +34,19 @@ export const DynamicButtonLabel = ({
   label,
   iconSize,
   useSmallerFont = false,
-  iconPosition = "left",
-  shortcut,
 }: DynamicButtonLabelProps): React.ReactElement | null => {
-  const displayShortcut = useMemo(() => {
-    return formatShortcutForDisplay(shortcut, { isMac: isFromMac() })
-  }, [shortcut])
-
   return (
     <StyledButtonLabel>
-      <StyledButtonMainLabel data-has-shortcut={Boolean(displayShortcut)}>
-        {icon && iconPosition === "left" && (
-          <DynamicIcon size={iconSize ?? "lg"} iconValue={icon} />
-        )}
-        {label && (
-          <StreamlitMarkdown
-            source={label}
-            allowHTML={false}
-            isLabel
-            largerLabel={!useSmallerFont}
-            disableLinks
-          />
-        )}
-        {icon && iconPosition === "right" && (
-          <DynamicIcon size={iconSize ?? "lg"} iconValue={icon} />
-        )}
-        {displayShortcut && (
-          <StyledButtonShortcut aria-label={`Shortcut ${displayShortcut}`}>
-            {displayShortcut}
-          </StyledButtonShortcut>
-        )}
-      </StyledButtonMainLabel>
+      {icon && <DynamicIcon size={iconSize ?? "lg"} iconValue={icon} />}
+      {label && (
+        <StreamlitMarkdown
+          source={label}
+          allowHTML={false}
+          isLabel
+          largerLabel={!useSmallerFont}
+          disableLinks
+        />
+      )}
     </StyledButtonLabel>
   )
 }

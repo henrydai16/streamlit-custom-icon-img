@@ -19,13 +19,13 @@ import { NewSession } from "@streamlit/protobuf"
 import { mockSessionInfoProps } from "./mocks/mocks"
 import { SessionInfo } from "./SessionInfo"
 
-it("Throws an error when used before initialization", () => {
+test("Throws an error when used before initialization", () => {
   const sessionInfo = new SessionInfo()
   expect(() => sessionInfo.current).toThrow()
 })
 
 describe("SessionInfo.setCurrent", () => {
-  it("copies props to `current`", () => {
+  test("copies props to `current`", () => {
     const sessionInfo = new SessionInfo()
     sessionInfo.setCurrent(mockSessionInfoProps())
 
@@ -33,7 +33,7 @@ describe("SessionInfo.setCurrent", () => {
     expect(sessionInfo.current).toEqual(mockSessionInfoProps())
   })
 
-  it("copies previous props to `last`", () => {
+  test("copies previous props to `last`", () => {
     const sessionInfo = new SessionInfo()
     sessionInfo.setCurrent(mockSessionInfoProps())
     expect(sessionInfo.last).toBeUndefined()
@@ -47,7 +47,7 @@ describe("SessionInfo.setCurrent", () => {
 })
 
 describe("SessionInfo.isHello", () => {
-  it("is true only when `isHello` is true in current SessionInfo", () => {
+  test("is true only when `isHello` is true in current SessionInfo", () => {
     const sessionInfo = new SessionInfo()
     expect(sessionInfo.isHello).toBe(false)
 
@@ -59,7 +59,7 @@ describe("SessionInfo.isHello", () => {
   })
 })
 
-it("Props can be initialized from a protobuf", () => {
+test("Props can be initialized from a protobuf", () => {
   const MESSAGE = new NewSession({
     config: {
       gatherUsageStats: false,

@@ -28,7 +28,7 @@ console.log(`Proto files: ${protoGlob}`)
 const outputJsFile = "proto.js"
 const outputDtsFile = "proto.d.ts"
 
-// Commands to run with optimization flags
+// Commands to run
 const pbjsCommand = [
   "yarn",
   "run",
@@ -41,8 +41,6 @@ const pbjsCommand = [
   "static-module",
   "--wrap",
   "es6",
-  "--no-verify", // Remove verification methods (not used)
-  "--no-delimited", // Remove delimited encoding (not used)
 ]
 const pbtsCommand = ["yarn", "run", "--silent", "pbts", "proto.js"]
 const TEMPLATE = "/* eslint-disable */\n\n"
@@ -74,14 +72,14 @@ const runCommand = (commandAndArgs, outputFile) => {
 
 // Run the commands sequentially
 try {
-  console.log("Generating proto.js with optimizations...")
+  console.log("Generating proto.js...")
   runCommand(pbjsCommand, outputJsFile)
 
   console.log("Generating proto.d.ts...")
   runCommand(pbtsCommand, outputDtsFile)
 
-  console.log("✅ Protobuf files generated successfully!")
+  console.log("Protobuf files generated successfully!")
 } catch (err) {
-  console.error("❌ Failed to generate protobuf files:", err)
+  console.error("Failed to generate protobuf files:", err)
   process.exit(1)
 }

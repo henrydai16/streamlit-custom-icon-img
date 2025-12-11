@@ -14,7 +14,7 @@
  * limitations under the License.
  */
 
-import React, { memo, useCallback, useState } from "react"
+import React, { memo, useCallback, useEffect, useState } from "react"
 
 import { StatefulPopover as UIPopover } from "baseui/popover"
 import { ChromePicker, ColorResult } from "react-color"
@@ -27,7 +27,6 @@ import {
   WidgetLabel,
 } from "~lib/components/widgets/BaseWidget"
 import { useEmotionTheme } from "~lib/hooks/useEmotionTheme"
-import { useExecuteWhenChanged } from "~lib/hooks/useExecuteWhenChanged"
 import { LabelVisibilityOptions } from "~lib/util/utils"
 
 import {
@@ -90,7 +89,10 @@ const BaseColorPicker = (props: BaseColorPickerProps): React.ReactElement => {
   const [value, setValue] = useState(propValue)
   const theme = useEmotionTheme()
 
-  useExecuteWhenChanged(() => setValue(propValue), [propValue])
+  // Reset the value when the prop value changes
+  useEffect(() => {
+    setValue(propValue)
+  }, [propValue])
 
   // Note: This is a "local" onChange handler used to update the color preview
   // (allowing the user to click and drag). this.props.onChange is only called

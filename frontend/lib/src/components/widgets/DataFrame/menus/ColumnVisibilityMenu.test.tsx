@@ -117,7 +117,7 @@ describe("DataFrame ColumnVisibilityMenu", () => {
     vi.clearAllMocks()
   })
 
-  it("renders the visibility menu with all columns", () => {
+  test("renders the visibility menu with all columns", () => {
     render(<ColumnVisibilityMenu {...defaultProps} />)
 
     expect(screen.getByTestId("stDataFrameColumnVisibilityMenu")).toBeVisible()
@@ -127,7 +127,7 @@ describe("DataFrame ColumnVisibilityMenu", () => {
     expect(screen.getByText("Select all")).toBeVisible()
   })
 
-  it("shows correct checkbox states based on column visibility", () => {
+  test("shows correct checkbox states based on column visibility", () => {
     render(<ColumnVisibilityMenu {...defaultProps} />)
 
     const checkboxes = screen.getAllByRole("checkbox")
@@ -137,27 +137,27 @@ describe("DataFrame ColumnVisibilityMenu", () => {
     expect(checkboxes[3]).not.toBeChecked() // Column 2 (hidden)
   })
 
-  it("calls hideColumn when unchecking a visible column", async () => {
+  test("calls hideColumn when unchecking a visible column", async () => {
     render(<ColumnVisibilityMenu {...defaultProps} />)
 
     await userEvent.click(screen.getByLabelText("Column 1"))
     expect(defaultProps.hideColumn).toHaveBeenCalledWith("_column-1")
   })
 
-  it("calls showColumn when checking a hidden column", async () => {
+  test("calls showColumn when checking a hidden column", async () => {
     render(<ColumnVisibilityMenu {...defaultProps} />)
 
     await userEvent.click(screen.getByLabelText("Column 2"))
     expect(defaultProps.showColumn).toHaveBeenCalledWith("_column-2")
   })
 
-  it("renders children component", () => {
+  test("renders children component", () => {
     render(<ColumnVisibilityMenu {...defaultProps} />)
 
     expect(screen.getByText("Toggle Visibility")).toBeInTheDocument()
   })
 
-  it("doesn't render menu content when closed", () => {
+  test("doesn't render menu content when closed", () => {
     render(<ColumnVisibilityMenu {...defaultProps} isOpen={false} />)
 
     expect(
@@ -165,7 +165,7 @@ describe("DataFrame ColumnVisibilityMenu", () => {
     ).not.toBeInTheDocument()
   })
 
-  it("considers columns not in columnOrder as hidden", () => {
+  test("considers columns not in columnOrder as hidden", () => {
     const propsWithColumnOrder = {
       ...defaultProps,
       columnOrder: ["_column-2"], // Only column 2 is in the order
@@ -180,7 +180,7 @@ describe("DataFrame ColumnVisibilityMenu", () => {
     expect(checkboxes[3]).not.toBeChecked() // Column 2 (hidden via isHidden)
   })
 
-  it("shows column and updates columnOrder when checking a column hidden via columnOrder", async () => {
+  test("shows column and updates columnOrder when checking a column hidden via columnOrder", async () => {
     const propsWithColumnOrder = {
       ...defaultProps,
       columnOrder: ["_column-2"],
@@ -193,7 +193,7 @@ describe("DataFrame ColumnVisibilityMenu", () => {
     expect(defaultProps.setColumnOrder).toHaveBeenCalledOnce()
   })
 
-  it("doesn't update columnOrder when showing a column hidden via isHidden", async () => {
+  test("doesn't update columnOrder when showing a column hidden via isHidden", async () => {
     const propsWithColumnOrder = {
       ...defaultProps,
       columnOrder: [],
@@ -206,7 +206,7 @@ describe("DataFrame ColumnVisibilityMenu", () => {
     expect(defaultProps.setColumnOrder).not.toHaveBeenCalled()
   })
 
-  it("calls showColumn on all columns when selecting an indeterminate select all", async () => {
+  test("calls showColumn on all columns when selecting an indeterminate select all", async () => {
     render(<ColumnVisibilityMenu {...defaultProps} />)
 
     await userEvent.click(screen.getByLabelText("Select all")) // (Indeterminate, column 2 is hidden)
@@ -215,7 +215,7 @@ describe("DataFrame ColumnVisibilityMenu", () => {
     expect(defaultProps.showColumn).toHaveBeenCalledWith("_column-2")
   })
 
-  it("calls showColumn on all columns when selecting a unchecked select all", async () => {
+  test("calls showColumn on all columns when selecting a unchecked select all", async () => {
     const allHiddenProps = {
       ...defaultProps,
       columns: MOCK_COLUMNS.map(c => ({ ...c, isHidden: true })),
@@ -229,7 +229,7 @@ describe("DataFrame ColumnVisibilityMenu", () => {
     expect(defaultProps.showColumn).toHaveBeenCalledWith("_column-2")
   })
 
-  it("calls hideColumn on all columns when clicking a checked select all", async () => {
+  test("calls hideColumn on all columns when clicking a checked select all", async () => {
     const allVisibleProps = {
       ...defaultProps,
       columns: MOCK_COLUMNS.map(c => ({ ...c, isHidden: false })),
@@ -243,7 +243,7 @@ describe("DataFrame ColumnVisibilityMenu", () => {
     expect(defaultProps.hideColumn).toHaveBeenCalledWith("_column-2")
   })
 
-  it("select all reflects columnOrder-hidden columns when none are explicitly hidden", () => {
+  test("select all reflects columnOrder-hidden columns when none are explicitly hidden", () => {
     const props = {
       ...defaultProps,
       columns: MOCK_COLUMNS.map(c => ({ ...c, isHidden: false })),

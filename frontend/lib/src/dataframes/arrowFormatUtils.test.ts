@@ -51,7 +51,7 @@ import {
 import { DataFrameCellType } from "./arrowTypeUtils"
 
 describe("format", () => {
-  it("null", () => {
+  test("null", () => {
     expect(
       format(null, {
         type: DataFrameCellType.DATA,
@@ -61,7 +61,7 @@ describe("format", () => {
     ).toEqual("")
   })
 
-  it("string", () => {
+  test("string", () => {
     expect(
       format("foo", {
         type: DataFrameCellType.DATA,
@@ -71,7 +71,7 @@ describe("format", () => {
     ).toEqual("foo")
   })
 
-  it("boolean", () => {
+  test("boolean", () => {
     expect(
       format(true, {
         type: DataFrameCellType.DATA,
@@ -81,7 +81,7 @@ describe("format", () => {
     ).toEqual("true")
   })
 
-  it("float64", () => {
+  test("float64", () => {
     expect(
       format(1.25, {
         type: DataFrameCellType.DATA,
@@ -91,7 +91,7 @@ describe("format", () => {
     ).toEqual("1.2500")
   })
 
-  it("int64", () => {
+  test("int64", () => {
     const mockElement = { data: INT64 }
     const q = new Quiver(mockElement)
     const { content } = q.getCell(0, 2)
@@ -105,7 +105,7 @@ describe("format", () => {
     ).toEqual("1")
   })
 
-  it("uint64", () => {
+  test("uint64", () => {
     const mockElement = { data: UINT64 }
     const q = new Quiver(mockElement)
     const { content } = q.getCell(0, 2)
@@ -119,7 +119,7 @@ describe("format", () => {
     ).toEqual("2")
   })
 
-  it("bytes", () => {
+  test("bytes", () => {
     expect(
       format(new Uint8Array([1, 2, 3]), {
         type: DataFrameCellType.DATA,
@@ -129,7 +129,7 @@ describe("format", () => {
     ).toEqual("1,2,3")
   })
 
-  it("date", () => {
+  test("date", () => {
     expect(
       format(new Date(Date.UTC(1970, 0, 1)), {
         type: DataFrameCellType.DATA,
@@ -139,7 +139,7 @@ describe("format", () => {
     ).toEqual("1970-01-01")
   })
 
-  it("datetime", () => {
+  test("datetime", () => {
     expect(
       format(0, {
         type: DataFrameCellType.DATA,
@@ -149,7 +149,7 @@ describe("format", () => {
     ).toEqual("1970-01-01 00:00:00")
   })
 
-  it("datetimetz", () => {
+  test("datetimetz", () => {
     expect(
       format(0, {
         type: DataFrameCellType.DATA,
@@ -163,7 +163,7 @@ describe("format", () => {
     ).toEqual("1970-01-01 03:00:00+03:00")
   })
 
-  it("datetimetz with offset", () => {
+  test("datetimetz with offset", () => {
     expect(
       format(0, {
         type: DataFrameCellType.DATA,
@@ -177,7 +177,7 @@ describe("format", () => {
     ).toEqual("1970-01-01 01:00:00+01:00")
   })
 
-  it("interval datetime64[ns]", () => {
+  test("interval datetime64[ns]", () => {
     const mockElement = { data: INTERVAL_DATETIME64 }
     const q = new Quiver(mockElement)
     const { content, contentType } = q.getCell(0, 0)
@@ -187,7 +187,7 @@ describe("format", () => {
     )
   })
 
-  it("interval float64", () => {
+  test("interval float64", () => {
     const mockElement = { data: INTERVAL_FLOAT64 }
     const q = new Quiver(mockElement)
     const { content, contentType } = q.getCell(0, 0)
@@ -195,7 +195,7 @@ describe("format", () => {
     expect(format(content, contentType)).toEqual("(0.0000, 1.5000]")
   })
 
-  it("interval int64", () => {
+  test("interval int64", () => {
     const mockElement = { data: INTERVAL_INT64 }
     const q = new Quiver(mockElement)
     const { content, contentType } = q.getCell(0, 0)
@@ -203,7 +203,7 @@ describe("format", () => {
     expect(format(content, contentType)).toEqual("(0, 1]")
   })
 
-  it("interval uint64", () => {
+  test("interval uint64", () => {
     const mockElement = { data: INTERVAL_UINT64 }
     const q = new Quiver(mockElement)
     const { content, contentType } = q.getCell(0, 0)
@@ -211,7 +211,7 @@ describe("format", () => {
     expect(format(content, contentType)).toEqual("(0, 1]")
   })
 
-  it("decimal", () => {
+  test("decimal", () => {
     const mockElement = { data: DECIMAL }
     const q = new Quiver(mockElement)
     const cell1 = q.getCell(0, 1)
@@ -227,7 +227,7 @@ describe("format", () => {
     expect(format(cell4.content, cell4.contentType)).toEqual("-0.1")
   })
 
-  it("timedelta", () => {
+  test("timedelta", () => {
     const mockElement = { data: TIMEDELTA }
     const q = new Quiver(mockElement)
     const cell1 = q.getCell(0, 1)
@@ -243,14 +243,14 @@ describe("format", () => {
     expect(format(cell4.content, cell4.contentType)).toEqual("2 hours")
   })
 
-  it("dictionary", () => {
+  test("dictionary", () => {
     const mockElement = { data: DICTIONARY }
     const q = new Quiver(mockElement)
     const { content, contentType } = q.getCell(0, 1)
     expect(format(content, contentType)).toEqual(`{"a":1,"b":2}`)
   })
 
-  it("period", () => {
+  test("period", () => {
     const mockElement = { data: PERIOD }
     const q = new Quiver(mockElement)
     const { numDataRows, numColumns } = q.dimensions
@@ -309,7 +309,7 @@ describe("format", () => {
     })
   })
 
-  it("list[unicode]", () => {
+  test("list[unicode]", () => {
     expect(
       format(vectorFromArray(["foo", "bar", "baz"]), {
         type: DataFrameCellType.DATA,
@@ -353,7 +353,7 @@ describe("formatPeriodFromFreq", () => {
 })
 
 describe("convertTimestampToDate", () => {
-  it.each([
+  test.each([
     // [timestamp, unit, expected date string]
     [1000, TimeUnit.SECOND, "1970-01-01T00:16:40.000Z"],
     [1000, TimeUnit.MILLISECOND, "1970-01-01T00:00:01.000Z"],

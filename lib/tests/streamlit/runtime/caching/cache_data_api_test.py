@@ -742,16 +742,12 @@ class CacheDataMessageReplayTest(DeltaGeneratorTestCase):
     ):
         """Test that it works with element replay if used as non-widget element."""
 
-        if element_name in ("toast", "spinner", "logo", "echo"):
-            # These elements are not supported in the cache_data API
-            #   - toast only corresponds to the event dg
-            #   - spinner is transient and not replayed
-            #   - logo is not replayed because it's not tied to a specific dg
-            #   - echo does not produce an element unless it's executed with code
-
+        if element_name == "toast":
+            # The toast element is not supported in the cache_data API
+            # since elements on the event dg are not supported.
             return
 
-        @st.cache_data(show_spinner=False)
+        @st.cache_data
         def cache_element():
             element_producer()
 
@@ -808,7 +804,7 @@ class CacheDataMessageReplayTest(DeltaGeneratorTestCase):
         expected_width = 400
         expected_height = 200
 
-        @st.cache_data(show_spinner=False)
+        @st.cache_data
         def cache_code_with_layout():
             st.code(
                 "print('Hello, World!')", width=expected_width, height=expected_height

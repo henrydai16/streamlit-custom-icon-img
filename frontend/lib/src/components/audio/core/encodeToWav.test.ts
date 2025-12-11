@@ -55,20 +55,12 @@ describe("encodeToWav", () => {
       close: vi.fn(),
     }
 
-    const AudioContextMock = vi.fn().mockImplementation(function (
-      this: AudioContext
-    ) {
-      return mockAudioContext
-    })
-
-    const OfflineAudioContextMock = vi.fn().mockImplementation(function (
-      this: OfflineAudioContext
-    ) {
-      return mockOfflineContext
-    })
-
-    global.AudioContext = AudioContextMock
-    global.OfflineAudioContext = OfflineAudioContextMock
+    global.AudioContext = vi.fn(
+      () => mockAudioContext
+    ) as unknown as typeof AudioContext
+    global.OfflineAudioContext = vi.fn(
+      () => mockOfflineContext
+    ) as unknown as typeof OfflineAudioContext
 
     const testArrayBuffer = new ArrayBuffer(100)
     const testBlob = {
@@ -115,13 +107,9 @@ describe("encodeToWav", () => {
       close: vi.fn(),
     }
 
-    const AudioContextMock = vi.fn().mockImplementation(function (
-      this: AudioContext
-    ) {
-      return mockAudioContext
-    })
-
-    global.AudioContext = AudioContextMock
+    global.AudioContext = vi.fn(
+      () => mockAudioContext
+    ) as unknown as typeof AudioContext
     const originalOfflineAudioContext = global.OfflineAudioContext
     global.OfflineAudioContext =
       undefined as unknown as typeof OfflineAudioContext
@@ -196,20 +184,12 @@ describe("encodeToWav", () => {
     const originalAudioContext = global.AudioContext
     const originalOfflineAudioContext = global.OfflineAudioContext
 
-    const AudioContextMock = vi.fn().mockImplementation(function (
-      this: AudioContext
-    ) {
-      return mockAudioContext
-    })
-
-    const OfflineAudioContextMock = vi.fn().mockImplementation(function (
-      this: OfflineAudioContext
-    ) {
-      return mockOfflineContext
-    })
-
-    global.AudioContext = AudioContextMock
-    global.OfflineAudioContext = OfflineAudioContextMock
+    global.AudioContext = vi.fn(
+      () => mockAudioContext
+    ) as unknown as typeof AudioContext
+    global.OfflineAudioContext = vi.fn(
+      () => mockOfflineContext
+    ) as unknown as typeof OfflineAudioContext
 
     const testArrayBuffer = new ArrayBuffer(100)
     const testBlob = {

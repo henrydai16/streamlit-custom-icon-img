@@ -25,7 +25,7 @@ import React, {
 
 import { Minus, Plus } from "@emotion-icons/open-iconic"
 import { Input as UIInput } from "baseui/input"
-import { uniqueId } from "lodash-es"
+import uniqueId from "lodash/uniqueId"
 
 import { NumberInput as NumberInputProto } from "@streamlit/protobuf"
 

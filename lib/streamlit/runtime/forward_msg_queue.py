@@ -137,7 +137,6 @@ class ForwardMsgQueue:
                     "script_finished",
                     "session_status_changed",
                     "parent_message",
-                    "page_info_changed",
                 }
                 or (
                     # preserve all messages if this is a fragment rerun and...
@@ -188,7 +187,7 @@ def _is_composable_message(msg: ForwardMsg) -> bool:
     # operation can raise errors, and we don't have a good way of handling
     # those errors in the message queue.
     delta_type = msg.delta.WhichOneof("type")
-    return delta_type not in {"add_rows", "arrow_add_rows", "new_transient"}
+    return delta_type not in {"add_rows", "arrow_add_rows"}
 
 
 def _maybe_compose_delta_msgs(

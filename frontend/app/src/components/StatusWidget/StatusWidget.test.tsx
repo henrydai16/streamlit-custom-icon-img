@@ -20,8 +20,7 @@ import { screen, waitFor } from "@testing-library/react"
 import userEvent from "@testing-library/user-event"
 
 import { ConnectionState } from "@streamlit/connection"
-import { ScriptRunState } from "@streamlit/lib"
-import { render } from "@streamlit/lib/testing"
+import { render, ScriptRunState } from "@streamlit/lib"
 
 import StatusWidget, { StatusWidgetProps } from "./StatusWidget"
 

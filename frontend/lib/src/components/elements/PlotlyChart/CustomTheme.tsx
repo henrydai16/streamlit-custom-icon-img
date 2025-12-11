@@ -14,7 +14,7 @@
  * limitations under the License.
  */
 
-import { merge } from "lodash-es"
+import merge from "lodash/merge"
 import { getLogger } from "loglevel"
 
 import {

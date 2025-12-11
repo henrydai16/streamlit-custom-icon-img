@@ -27,8 +27,6 @@ import type {
 import { render } from "~lib/test_util"
 import { WidgetStateManager } from "~lib/WidgetStateManager"
 
-import { FormClearHelper } from "src/components/widgets/Form"
-
 import AudioInput, { Props } from "./AudioInput"
 
 const useWaveformControllerMock = vi.fn()
@@ -45,12 +43,7 @@ vi.mock("~lib/util/uploadFiles", () => ({
 }))
 
 vi.mock("~lib/components/widgets/Form", () => ({
-  FormClearHelper: vi.fn().mockImplementation(function (
-    this: FormClearHelper,
-    ...args: unknown[]
-  ) {
-    return FormClearHelperMock(...args)
-  }),
+  FormClearHelper: vi.fn((...args: unknown[]) => FormClearHelperMock(...args)),
   useFormClearHelper: vi.fn(),
 }))
 

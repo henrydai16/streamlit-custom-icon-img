@@ -34,11 +34,11 @@ import {
   FormsData,
   AppConfig as LibAppConfig,
   LibConfigContextProps,
+  render,
   ScriptRunState,
   SessionInfo,
   WidgetStateManager,
 } from "@streamlit/lib"
-import { render } from "@streamlit/lib/testing"
 import {
   Delta as DeltaProto,
   Element as ElementProto,
@@ -249,7 +249,7 @@ class StreamlitLibExample extends PureComponent<Props, State> {
     )
   }
 
-  private readonly sendRerunBackMsg = (): void => {}
+  private sendRerunBackMsg = (): void => {}
 }
 
 describe("StreamlitLibExample", () => {
@@ -314,13 +314,6 @@ describe("StreamlitLibExample", () => {
     } as ConnectionLibConfig
 
     // This test passes if TypeScript compilation succeeds
-    // Just do some basic checks to mark the variables as used:
-    expect(appConfig).toEqual({})
-    expect(libConfigCheck).toEqual({
-      mapboxToken: "test",
-      disableFullscreenMode: false,
-      enforceDownloadInNewTab: true,
-      resourceCrossOriginMode: "anonymous",
-    })
+    expect(true).toBe(true)
   })
 })

@@ -28,7 +28,8 @@ import {
   tableFromIPC,
   Vector,
 } from "apache-arrow"
-import { range, unzip } from "lodash-es"
+import range from "lodash/range"
+import unzip from "lodash/unzip"
 
 import { isNullOrUndefined, notNullOrUndefined } from "~lib/util/utils"
 

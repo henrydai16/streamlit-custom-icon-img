@@ -18,7 +18,7 @@ import React from "react"
 
 import { screen } from "@testing-library/react"
 
-import { render } from "@streamlit/lib/testing"
+import { render } from "@streamlit/lib"
 
 import Header, { HeaderProps } from "./Header"
 
@@ -85,28 +85,37 @@ describe("Header", () => {
   })
 
   describe("Background color", () => {
-    it("renders with transparent background when header is completely empty", () => {
-      render(<Header {...getProps({})} />)
-      const header = screen.getByTestId("stHeader")
-      expect(header).toHaveStyle("background-color: rgba(0, 0, 0, 0)")
-    })
-
     it.each([
       {
-        description: "navigation exists",
-        props: { navigation: <div>Nav</div> },
+        description:
+          "transparent background when header is completely empty to blend seamlessly into page",
+        props: {},
+        hasTransparentBg: true,
       },
       {
-        description: "logo exists (sidebar closed)",
+        description:
+          "solid background when navigation exists to provide contrast for user interaction",
+        props: { navigation: <div>Nav</div> },
+        hasTransparentBg: false,
+      },
+      {
+        description:
+          "solid background when logo exists (sidebar closed) to ensure brand visibility",
         props: {
           logoComponent: <div data-testid="test-logo">Logo</div>,
           isSidebarOpen: false,
         },
+        hasTransparentBg: false,
       },
-    ])("renders with solid background when $description", ({ props }) => {
+    ])("renders with $description", ({ props, hasTransparentBg }) => {
       render(<Header {...getProps(props)} />)
       const header = screen.getByTestId("stHeader")
-      expect(header).not.toHaveStyle("background-color: rgba(0, 0, 0, 0)")
+
+      if (hasTransparentBg) {
+        expect(header).toHaveStyle("background-color: rgba(0, 0, 0, 0)")
+      } else {
+        expect(header).not.toHaveStyle("background-color: rgba(0, 0, 0, 0)")
+      }
     })
   })
 
@@ -133,33 +142,38 @@ describe("Header", () => {
   })
 
   describe("Sidebar functionality", () => {
-    it("renders sidebar expand button when sidebar exists and is closed", () => {
-      render(
-        <Header {...getProps({ hasSidebar: true, isSidebarOpen: false })} />
-      )
-      expect(screen.queryByTestId("stExpandSidebarButton")).toBeInTheDocument()
-    })
-
     it.each([
       {
-        description: "sidebar doesn't exist",
-        hasSidebar: false,
+        description:
+          "renders sidebar expand button when sidebar exists and is closed",
+        hasSidebar: true,
         isSidebarOpen: false,
+        shouldRender: true,
       },
       {
-        description: "sidebar is open",
+        description:
+          "does not render sidebar expand button when sidebar doesn't exist",
+        hasSidebar: false,
+        isSidebarOpen: false,
+        shouldRender: false,
+      },
+      {
+        description:
+          "does not render sidebar expand button when sidebar is open",
         hasSidebar: true,
         isSidebarOpen: true,
+        shouldRender: false,
       },
-    ])(
-      "does not render sidebar expand button when $description",
-      ({ hasSidebar, isSidebarOpen }) => {
-        render(<Header {...getProps({ hasSidebar, isSidebarOpen })} />)
-        expect(
-          screen.queryByTestId("stExpandSidebarButton")
-        ).not.toBeInTheDocument()
+    ])("$description", ({ hasSidebar, isSidebarOpen, shouldRender }) => {
+      render(<Header {...getProps({ hasSidebar, isSidebarOpen })} />)
+
+      const expandButton = screen.queryByTestId("stExpandSidebarButton")
+      if (shouldRender) {
+        expect(expandButton).toBeInTheDocument()
+      } else {
+        expect(expandButton).not.toBeInTheDocument()
       }
-    )
+    })
 
     it("calls onToggleSidebar when expand button is clicked", () => {
       const onToggleSidebar = vi.fn()
@@ -285,83 +299,128 @@ describe("Header", () => {
     })
 
     describe("Background transparency logic", () => {
-      it("should have transparent background and no toolbar when header has no content", () => {
-        render(<Header {...getProps({})} />)
-
-        const header = screen.getByTestId("stHeader")
-        expect(header).toHaveStyle("background-color: rgba(0, 0, 0, 0)")
-        expect(screen.queryByTestId("stToolbar")).not.toBeInTheDocument()
-      })
-
-      it.each([
+      const testCases = [
         {
-          description: "logo is shown",
+          description:
+            "transparent background when header has no content to create seamless page integration",
+          props: {},
+          expectTransparent: true,
+          expectToolbar: false,
+        },
+        {
+          description:
+            "solid background when logo is shown to provide brand contrast and readability",
           props: {
             logoComponent: <div data-testid="test-logo">Logo</div>,
             isSidebarOpen: false,
           },
+          expectTransparent: false,
+          expectToolbar: true,
         },
         {
-          description: "sidebar expand button is shown",
+          description:
+            "solid background when sidebar expand button is shown to define clickable area",
           props: { hasSidebar: true, isSidebarOpen: false },
+          expectTransparent: false,
+          expectToolbar: true,
         },
         {
-          description: "navigation is shown",
+          description:
+            "solid background when navigation is shown to provide clear container for nav elements",
           props: { navigation: <div data-testid="test-nav">Navigation</div> },
+          expectTransparent: false,
+          expectToolbar: true,
         },
-        {
-          description: "rightContent is shown (and showToolbar=true)",
-          props: {
-            showToolbar: true,
-            rightContent: <div data-testid="test-right">Toolbar</div>,
-          },
-        },
-      ])(
-        "should have solid background and toolbar when $description",
-        ({ props }) => {
+      ]
+
+      it.each(testCases)(
+        "should have $description",
+        ({ props, expectTransparent, expectToolbar }) => {
           render(<Header {...getProps(props)} />)
 
           const header = screen.getByTestId("stHeader")
-          expect(header).not.toHaveStyle("background-color: rgba(0, 0, 0, 0)")
-          expect(screen.getByTestId("stToolbar")).toBeInTheDocument()
+          if (expectTransparent) {
+            expect(header).toHaveStyle("background-color: rgba(0, 0, 0, 0)")
+          } else {
+            expect(header).not.toHaveStyle(
+              "background-color: rgba(0, 0, 0, 0)"
+            )
+          }
+
+          const toolbar = screen.queryByTestId("stToolbar")
+          if (expectToolbar) {
+            expect(toolbar).toBeInTheDocument()
+          } else {
+            expect(toolbar).not.toBeInTheDocument()
+          }
         }
       )
+
+      it("should have solid background when rightContent is shown (and showToolbar=true)", () => {
+        const rightContent = <div data-testid="test-right">Toolbar</div>
+        render(<Header {...getProps({ showToolbar: true, rightContent })} />)
+
+        const header = screen.getByTestId("stHeader")
+        expect(header).not.toHaveStyle("background-color: rgba(0, 0, 0, 0)")
+        expect(screen.getByTestId("stToolbar")).toBeInTheDocument()
+      })
     })
 
     describe("Edge cases", () => {
-      it("should not show logo or toolbar when sidebar is open", () => {
-        render(
-          <Header
-            {...getProps({
-              logoComponent: <div data-testid="test-logo">Logo</div>,
-              hasSidebar: true,
-              isSidebarOpen: true,
-            })}
-          />
-        )
-
-        expect(screen.queryByTestId("test-logo")).not.toBeInTheDocument()
-        expect(screen.queryByTestId("stToolbar")).not.toBeInTheDocument()
-      })
-
-      it.each([
+      const edgeCases = [
         {
-          description: "sidebar is already open",
+          description: "not show logo when sidebar is open",
+          props: {
+            logoComponent: <div data-testid="test-logo">Logo</div>,
+            hasSidebar: true,
+            isSidebarOpen: true,
+          },
+          expectLogo: false,
+          expectToolbar: false,
+        },
+        {
+          description: "not show expand button when sidebar is already open",
           props: { hasSidebar: true, isSidebarOpen: true },
+          expectExpandButton: false,
+          expectToolbar: false,
         },
         {
-          description: "no sidebar exists",
+          description: "not show expand button when no sidebar exists",
           props: { hasSidebar: false, isSidebarOpen: false },
+          expectExpandButton: false,
+          expectToolbar: false,
         },
-      ])(
-        "should not show expand button or toolbar when $description",
-        ({ props }) => {
+      ]
+
+      it.each(edgeCases)(
+        "should $description",
+        ({ props, expectLogo, expectExpandButton, expectToolbar }) => {
           render(<Header {...getProps(props)} />)
 
-          expect(
-            screen.queryByTestId("stExpandSidebarButton")
-          ).not.toBeInTheDocument()
-          expect(screen.queryByTestId("stToolbar")).not.toBeInTheDocument()
+          if (expectLogo !== undefined) {
+            const logo = screen.queryByTestId("test-logo")
+            if (expectLogo) {
+              expect(logo).toBeInTheDocument()
+            } else {
+              expect(logo).not.toBeInTheDocument()
+            }
+          }
+
+          if (expectExpandButton !== undefined) {
+            const expandButton = screen.queryByTestId("stExpandSidebarButton")
+            if (expectExpandButton) {
+              expect(expandButton).toBeInTheDocument()
+            } else {
+              expect(expandButton).not.toBeInTheDocument()
+            }
+          }
+
+          const toolbar = screen.queryByTestId("stToolbar")
+          if (expectToolbar) {
+            expect(toolbar).toBeInTheDocument()
+          } else {
+            expect(toolbar).not.toBeInTheDocument()
+          }
         }
       )
     })

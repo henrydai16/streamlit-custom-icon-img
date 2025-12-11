@@ -84,7 +84,6 @@ WIDGET_ELEMENTS: list[tuple[str, ELEMENT_PRODUCER]] = [
     ("chat_input", lambda: st.chat_input("Chat with me")),
     # time_widgets
     ("date_input", lambda: st.date_input("Pick a date")),
-    ("datetime_input", lambda: st.datetime_input("Pick a date and time")),
     ("time_input", lambda: st.time_input("Pick a time")),
     # hybrid-widgets
     (
@@ -174,7 +173,7 @@ NON_WIDGET_ELEMENTS: list[tuple[str, ELEMENT_PRODUCER]] = [
     ("latex", lambda: st.latex("Hello")),
     ("markdown", lambda: st.markdown("Hello")),
     ("write", lambda: st.write("Hello")),
-    ("write_stream", lambda: st.write_stream(["foo", "bar"])),
+    ("write_stream", lambda: st.write_stream([])),
     # alerts
     ("error", lambda: st.error("Hello")),
     ("info", lambda: st.info("Hello")),

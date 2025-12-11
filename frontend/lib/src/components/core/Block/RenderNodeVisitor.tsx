@@ -16,7 +16,7 @@
 
 import { ReactElement } from "react"
 
-import { BlockNode, ElementNode, TransientNode } from "~lib/AppNode"
+import { BlockNode, ElementNode } from "~lib/AppNode"
 import { AppNodeVisitor } from "~lib/render-tree/visitors/AppNodeVisitor.interface"
 import { getElementId } from "~lib/util/utils"
 
@@ -25,11 +25,7 @@ import ElementNodeRenderer from "./ElementNodeRenderer"
 
 import { BlockPropsWithoutWidth } from "."
 
-export type OptionalReactElements =
-  | ReactElement
-  | ReactElement[]
-  | null
-  | undefined
+export type OptionalReactElement = ReactElement | null
 
 /**
  * A visitor that renders AppNodes as React elements.
@@ -48,42 +44,30 @@ export type OptionalReactElements =
  * ```
  */
 export class RenderNodeVisitor
-  implements AppNodeVisitor<OptionalReactElements>
+  implements AppNodeVisitor<OptionalReactElement>
 {
   private readonly props: BlockPropsWithoutWidth
-  private readonly elementKeyOverride?: string
   private readonly elementKeySet: Set<string>
-  public readonly reactElements: ReactElement[]
+  public readonly reactElements: OptionalReactElement[]
   private index: number
-  private transientElementCount: number
 
-  constructor(props: BlockPropsWithoutWidth, elementKeyOverride?: string) {
+  constructor(props: BlockPropsWithoutWidth) {
     this.props = props
-    this.elementKeyOverride = elementKeyOverride
     this.elementKeySet = new Set<string>()
-    this.reactElements = []
+    this.reactElements = [] as OptionalReactElement[]
     // Initialize index to 0 as we will use it as a key in the React component
     this.index = 0
-    this.transientElementCount = 0
   }
 
   private getCurrentKey(elementId?: string): string {
-    return this.elementKeyOverride || elementId || this.index.toString()
+    const key = elementId || this.index.toString()
+    // Increment this.index to be used for the next key
+    this.index += 1
+
+    return key
   }
 
-  private conformToArray(elements: OptionalReactElements): ReactElement[] {
-    if (!elements) {
-      return []
-    }
-
-    if (Array.isArray(elements)) {
-      return elements
-    }
-
-    return [elements]
-  }
-
-  visitBlockNode(node: BlockNode): OptionalReactElements {
+  visitBlockNode(node: BlockNode): OptionalReactElement {
     // Put node in childProps instead of passing as a node={node} prop in React to
     // guarantee it doesn't get overwritten by {...childProps}.
     const childProps = {
@@ -92,39 +76,13 @@ export class RenderNodeVisitor
     }
 
     const key = this.getCurrentKey()
-    this.index += 1
     const renderer = <BlockNodeRenderer key={key} {...childProps} />
     this.reactElements.push(renderer)
 
     return renderer
   }
 
-  visitTransientNode(node: TransientNode): OptionalReactElements {
-    const transientReactElements: OptionalReactElements = []
-    node.transientNodes.forEach(element => {
-      const keyOverride = this.getCurrentKey(
-        `transient-${this.transientElementCount}`
-      )
-      this.transientElementCount += 1
-      const transientReactElement = element.accept(
-        new RenderNodeVisitor(this.props, keyOverride)
-      )
-      transientReactElements.push(
-        ...this.conformToArray(transientReactElement)
-      )
-    })
-
-    // Add the transient elements to the react elements.
-    // The anchor element will be added later.
-    this.reactElements.push(...transientReactElements)
-
-    const anchorReactElement = node.anchor?.accept(this)
-    transientReactElements.push(...this.conformToArray(anchorReactElement))
-
-    return transientReactElements
-  }
-
-  visitElementNode(node: ElementNode): OptionalReactElements {
+  visitElementNode(node: ElementNode): OptionalReactElement {
     // Put node in childProps instead of passing as a node={node} prop in React to
     // guarantee it doesn't get overwritten by {...childProps}.
     const childProps = {
@@ -133,7 +91,6 @@ export class RenderNodeVisitor
     }
 
     const key = this.getCurrentKey(getElementId(node.element))
-    this.index += 1
     // Avoid rendering the same element twice. We assume the first one is the one we want
     // because the page is rendered top to bottom, so a valid widget would be rendered
     // correctly and we assume the second one is therefore stale (or throw an error).
@@ -166,7 +123,9 @@ export class RenderNodeVisitor
    *   return <>{RenderNodeVisitor.collectReactElements(props, false)}</>
    * }
    */
-  static collectReactElements(props: BlockPropsWithoutWidth): ReactElement[] {
+  static collectReactElements(
+    props: BlockPropsWithoutWidth
+  ): OptionalReactElement[] {
     if (!props.node.children) {
       return []
     }
